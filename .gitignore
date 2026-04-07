@@ -1,0 +1,41 @@
+# Prerequisites
+*.d
+*.o
+*.a
+*.obj
+*.lib
+*.map
+*.elf
+*.bin
+*.hex
+*.lst
+*.out
+
+# PlatformIO Build environment
+.pio/
+.pioenvs/
+piodep/
+.piolibdeps/
+.pio/build/
+.pio/libdeps/
+libdeps/
+
+# Editor/IDE
+.vscode/
+.idea/
+*.suo
+*.sln
+*.ncb
+*.pidb
+*.old
+*.obj
+*.ilk
+*.aps
+*.ncb
+*.tmp
+*.vspscc
+*.vssscc
+
+# Test output
+test/result.json
+test/reports/
