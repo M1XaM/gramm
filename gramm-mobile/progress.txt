@@ -1,0 +1,23 @@
+Gramm Mobile — Ralph Loop Progress
+===================================
+
+Tasks are executed one per run. Check off with [x] when done and append a dated note in the log below.
+
+Roadmap
+-------
+[x] 1. Install and configure NativeWind (tailwindcss for React Native) foundation
+[ ] 2. Reset Expo starter — replace (tabs) with Connection / Calendar / Stats screens, remove sample components
+[ ] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
+[ ] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
+[ ] 5. Populate Calendar with mock brushing data + month navigation
+[ ] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
+[ ] 7. Add dev modal on Connection screen: live JSON stream + history
+[ ] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations)
+[ ] 9. Wire real device data source (BLE or server WebSocket per hardware direction)
+
+Log
+---
+2026-04-21 — Task 1: Installed nativewind + tailwindcss@^3.4.17. Added tailwind.config.js, global.css,
+  babel.config.js, metro.config.js, nativewind-env.d.ts. Imported global.css in app/_layout.tsx so the
+  stylesheet is bundled. `npx tsc --noEmit` passes. className="..." will now work on RN primitives for
+  subsequent tasks. No UI changes yet — starter screens untouched.
