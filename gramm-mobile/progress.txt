@@ -9,7 +9,7 @@ Roadmap
 [x] 2. Reset Expo starter — replace (tabs) with Connection / Calendar / Stats screens, remove sample components
 [x] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
 [x] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
-[ ] 5. Populate Calendar with mock brushing data + month navigation
+[x] 5. Populate Calendar with mock brushing data + month navigation
 [ ] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
 [ ] 7. Add dev modal on Connection screen: live JSON stream + history
 [ ] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations)
@@ -50,3 +50,13 @@ Log
   preview row of seven DayCircles spanning the bucket range plus a legend card mapping each color
   pair to a human-readable description. Full month grid + month navigation still deferred to task 5.
   `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 5: Added lib/mock-brushing.ts with `brushingForMonth(year, month, today)` —
+  deterministic per-day seconds generator keyed by (year, month, day, slot) via a small hash so the
+  UI looks varied but stable across renders. Future days return undefined for both slots so the
+  calendar doesn't show fake history. Created components/month-view.tsx: chevron-left / chevron-right
+  navigation around a "Month YYYY" title, S M T W T F S weekday header, and a 7-column grid of
+  DayCircles padded with blank leading cells based on the 1st-of-month weekday. Added chevron.left
+  to the icon-symbol MAPPING. Rewrote (tabs)/calendar.tsx: state holds {year, month}, starts on
+  today, prev/next handlers handle month-boundary rollover. Legend card updated with clearer
+  duration labels. `npx tsc --noEmit` passes.

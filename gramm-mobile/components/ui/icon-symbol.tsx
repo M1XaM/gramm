@@ -18,6 +18,7 @@ const MAPPING = {
   'antenna.radiowaves.left.and.right': 'bluetooth',
   'chart.bar.fill': 'bar-chart',
   'chevron.left.forwardslash.chevron.right': 'code',
+  'chevron.left': 'chevron-left',
   'chevron.right': 'chevron-right',
 } as IconMapping;
 
