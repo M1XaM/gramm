@@ -20,6 +20,9 @@ const MAPPING = {
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.left': 'chevron-left',
   'chevron.right': 'chevron-right',
+  'battery.100': 'battery-full',
+  'battery.25': 'battery-alert',
+  'questionmark.circle': 'help-outline',
 } as IconMapping;
 
 /**

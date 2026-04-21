@@ -10,7 +10,7 @@ Roadmap
 [x] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
 [x] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
 [x] 5. Populate Calendar with mock brushing data + month navigation
-[ ] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
+[x] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
 [ ] 7. Add dev modal on Connection screen: live JSON stream + history
 [ ] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations)
 [ ] 9. Wire real device data source (BLE or server WebSocket per hardware direction)
@@ -60,3 +60,13 @@ Log
   to the icon-symbol MAPPING. Rewrote (tabs)/calendar.tsx: state holds {year, month}, starts on
   today, prev/next handlers handle month-boundary rollover. Legend card updated with clearer
   duration labels. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 6: Built out (tabs)/connection.tsx. Introduces a mock Connection state
+  (disconnected / connecting / connected + lastConnectedAt + batteryPercent) with a Connect button
+  that simulates a ~1.2s handshake — replaced by real BLE/WebSocket in task 9. Renders a status
+  row with a colored dot (gray/amber/green), a "Last seen" row using the new formatRelative helper
+  (Just now / Xm ago / Xh ago / locale date) kept fresh via a 30s re-tick interval, and a battery
+  row with the MaterialIcons/SFSymbols battery icon + percentage. Connect/Disconnect button swaps
+  between filled and tonal variants. Added battery.100 / battery.25 / questionmark.circle to the
+  icon-symbol MAPPING and lib/time.ts for the relative formatter. `npx tsc --noEmit` passes.
+  Dev-modal deferred to task 7.
