@@ -13,7 +13,8 @@ Roadmap
 [x] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
 [x] 7. Add dev modal on Connection screen: live JSON stream + history
 [x] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations) + liquid-glass tab bar
-[ ] 9. Wire real device data source (BLE or server WebSocket per hardware direction)
+[x] 9a. /server FastAPI + SQLite skeleton with TDD: /health, POST /brushing/sessions (upsert), GET /brushing/sessions, GET /brushing/daily
+[ ] 9b. Replace mobile useConnectionMock with a real transport — HTTP calls for history + WebSocket live stream — wired against /server
 
 Log
 ---
@@ -92,3 +93,16 @@ Log
   hairline top border. (tabs)/_layout.tsx now uses tabBarBackground + an absolute-positioned
   transparent tabBarStyle so screen content scrolls behind the glass. Added pb-32 to each screen
   so the last content row isn't permanently hidden under the bar. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 9a: Stood up /server (sibling directory, untracked before). Python 3.12 + FastAPI
+  + SQLite per server/SPECS.md. TDD: wrote pytest cases first (tests/test_health.py,
+  tests/test_brushing.py) covering GET /health, POST /brushing/sessions (create + upsert + validation
+  of unknown slot / negative seconds), GET /brushing/sessions filtered by from/to, and GET
+  /brushing/daily aggregating morning/evening per date with inverted-range rejection. Then
+  implemented: app/db.py (thin sqlite3 wrapper with init_schema + transaction ctx), app/schemas.py
+  (SessionIn/Out, DailyOut, HealthOut; Slot literal matches mobile's BrushingDay contract),
+  app/routes/brushing.py, app/main.py (create_app factory so tests can swap the DB via
+  dependency_overrides). tests/conftest.py fixture builds an in-memory SQLite per test. All 8 tests
+  pass (`./.venv/Scripts/python.exe -m pytest` → 8 passed in 0.15s). Split task 9 into 9a (this) and
+  9b (wire the mobile client to the server — HTTP for history + WebSocket for live stream —
+  replacing useConnectionMock).
