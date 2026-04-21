@@ -11,7 +11,7 @@ Roadmap
 [x] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
 [x] 5. Populate Calendar with mock brushing data + month navigation
 [x] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
-[ ] 7. Add dev modal on Connection screen: live JSON stream + history
+[x] 7. Add dev modal on Connection screen: live JSON stream + history
 [ ] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations)
 [ ] 9. Wire real device data source (BLE or server WebSocket per hardware direction)
 
@@ -70,3 +70,13 @@ Log
   between filled and tonal variants. Added battery.100 / battery.25 / questionmark.circle to the
   icon-symbol MAPPING and lib/time.ts for the relative formatter. `npx tsc --noEmit` passes.
   Dev-modal deferred to task 7.
+
+2026-04-21 — Task 7: Hoisted connection state into hooks/use-connection-mock.ts (Status,
+  DeviceMessage, Connection, ConnectionApi exported; 100-message rolling buffer; battery% updates
+  when a battery message arrives). While connected, an 800ms interval rolls messages across four
+  types — battery / loadcell / button / mic — until disconnect. Added a "Dev" text button on the
+  Connection header that opens components/dev-console.tsx: a full-screen RN Modal (page-sheet
+  presentation) with a red LIVE badge when streaming, a counter + Clear button, and a scrollable
+  list of messages (latest first, monospace timestamp + JSON.stringify payload) on the
+  surface-container tone. Connection screen now reads from the hook so messages and battery% stay
+  consistent between the status card and the console. `npx tsc --noEmit` passes.
