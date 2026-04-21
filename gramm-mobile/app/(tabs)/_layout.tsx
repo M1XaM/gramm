@@ -1,8 +1,10 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { Platform } from 'react-native';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { TabBarBackground } from '@/components/ui/tab-bar-background';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -19,6 +21,16 @@ export default function TabLayout() {
         tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
         tabBarButton: HapticTab,
+        tabBarBackground: () => <TabBarBackground />,
+        tabBarStyle: Platform.select({
+          ios: { position: 'absolute', borderTopWidth: 0 },
+          default: {
+            position: 'absolute',
+            borderTopWidth: 0,
+            elevation: 0,
+            backgroundColor: 'transparent',
+          },
+        }),
       }}>
       <Tabs.Screen
         name="connection"

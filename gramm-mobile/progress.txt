@@ -12,7 +12,7 @@ Roadmap
 [x] 5. Populate Calendar with mock brushing data + month navigation
 [x] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
 [x] 7. Add dev modal on Connection screen: live JSON stream + history
-[ ] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations)
+[x] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations) + liquid-glass tab bar
 [ ] 9. Wire real device data source (BLE or server WebSocket per hardware direction)
 
 Log
@@ -80,3 +80,15 @@ Log
   list of messages (latest first, monospace timestamp + JSON.stringify payload) on the
   surface-container tone. Connection screen now reads from the hook so messages and battery% stay
   consistent between the status card and the console. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 8: Built Stats screen and reskinned the tab bar as liquid glass.
+  lib/brushing-stats.ts exposes computeStats(days) → { avgSeconds, maxBrushStreak, maxMissStreak,
+  totalSessions, recommendations[] } plus formatDuration(seconds) → "m:ss". Rules-based
+  recommendations fire for too-short averages, missed-day streaks ≥3, brushing streaks ≥7, and
+  no-data fallback. stats.tsx pulls the last ~60 days (previous + current month) from
+  brushingForMonth, renders three cards (avg time, max streak, longest miss) and a
+  Recommendations list. Installed expo-blur and added components/ui/tab-bar-background.tsx — a
+  BlurView (systemUltraThinMaterial on iOS, dark/light on Android) plus a 55%-alpha overlay and a
+  hairline top border. (tabs)/_layout.tsx now uses tabBarBackground + an absolute-positioned
+  transparent tabBarStyle so screen content scrolls behind the glass. Added pb-32 to each screen
+  so the last content row isn't permanently hidden under the bar. `npx tsc --noEmit` passes.

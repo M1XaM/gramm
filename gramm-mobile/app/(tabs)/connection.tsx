@@ -50,7 +50,7 @@ export default function ConnectionScreen() {
       className="flex-1 bg-background dark:bg-background-dark"
       edges={['top']}
     >
-      <View className="flex-1 px-5 pt-4">
+      <View className="flex-1 px-5 pt-4 pb-32">
         <View className="flex-row items-center justify-between">
           <ThemedText type="title">Connection</ThemedText>
           <Button label="Dev" variant="text" onPress={() => setDevOpen(true)} />

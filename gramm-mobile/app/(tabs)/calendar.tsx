@@ -48,7 +48,7 @@ export default function CalendarScreen() {
     >
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-5 pt-4 pb-8"
+        contentContainerClassName="px-5 pt-4 pb-32"
       >
         <ThemedText type="title">Calendar</ThemedText>
         <ThemedText className="mt-1 opacity-70">
