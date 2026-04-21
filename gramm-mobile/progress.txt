@@ -8,7 +8,7 @@ Roadmap
 [x] 1. Install and configure NativeWind (tailwindcss for React Native) foundation
 [x] 2. Reset Expo starter — replace (tabs) with Connection / Calendar / Stats screens, remove sample components
 [x] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
-[ ] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
+[x] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
 [ ] 5. Populate Calendar with mock brushing data + month navigation
 [ ] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
 [ ] 7. Add dev modal on Connection screen: live JSON stream + history
@@ -41,3 +41,12 @@ Log
   (Card on each, plus a Connect button on Connection) so the theme + className pipeline is proven
   end-to-end. `npx tsc --noEmit` passes. Follow-up: ThemedText's `link` type still has a hardcoded
   old-tint color — unused today, fix when a link appears.
+
+2026-04-21 — Task 4: Added components/day-circle.tsx. Exposes `bucketFor(seconds)` helper mapping
+  brushing duration to one of five buckets (none/short/ok/good/great) at the 30/60/90/120-second
+  ADA-aligned thresholds. `DayCircle` renders a round View clipped to size/2, with two
+  absolutely-positioned halves — left = morning, right = evening — each tinted by its bucket via the
+  brush-* tokens. Optional day-number label centers on top. Updated (tabs)/calendar.tsx to render a
+  preview row of seven DayCircles spanning the bucket range plus a legend card mapping each color
+  pair to a human-readable description. Full month grid + month navigation still deferred to task 5.
+  `npx tsc --noEmit` passes.
