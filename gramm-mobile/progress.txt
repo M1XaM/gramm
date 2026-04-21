@@ -7,7 +7,7 @@ Roadmap
 -------
 [x] 1. Install and configure NativeWind (tailwindcss for React Native) foundation
 [x] 2. Reset Expo starter — replace (tabs) with Connection / Calendar / Stats screens, remove sample components
-[ ] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
+[x] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
 [ ] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
 [ ] 5. Populate Calendar with mock brushing data + month navigation
 [ ] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
@@ -30,3 +30,14 @@ Log
   main section opens first. Dropped modal screen from root Stack and wrapped root in SafeAreaProvider
   for the safe-area hooks. Updated icon-symbol MAPPING with the three new SF-Symbol → Material-Icon
   entries. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 3: Added Material Design 3 theme tokens to tailwind.config.js (primary, surface,
+  surface-container, on-surface, outline, background, brush-* duration buckets for DayCircle) with
+  -dark suffix variants paired to `dark:` class prefixes. Mirrored the same palette in
+  constants/theme.ts so useThemeColor and tailwind classes stay in sync. Added MD3-flavored rounded
+  scale (md3-sm/md/lg/xl). Created primitives in components/ui/: surface.tsx (bg + optional shadow
+  + optional container tone), card.tsx (elevated Surface with default padding), button.tsx
+  (filled / tonal / text variants with Pressable). Applied them lightly in all three tab screens
+  (Card on each, plus a Connect button on Connection) so the theme + className pipeline is proven
+  end-to-end. `npx tsc --noEmit` passes. Follow-up: ThemedText's `link` type still has a hardcoded
+  old-tint color — unused today, fix when a link appears.
