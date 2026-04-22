@@ -23,4 +23,6 @@
 #define LED5_PIN 23
 #define LED6_PIN 25
 
+#define LIFT_THRESHOLD_GRAMS 5.0f
+
 #endif // CONFIG_H

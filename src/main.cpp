@@ -6,11 +6,17 @@
 #include "test/mocks/mock_led.h"
 #include "test/mocks/mock_mic.h"
 #include "test/mocks/mock_load_cell.h"
+#include "app/state_machine.h"
+#include "app/feedback_task.h"
 
 IButton* userButton;
 ILed* statusLeds[6];
 IMic* recorder;
 ILoadCell* scale;
+
+volatile BrushState currentState = HOME;
+StateMachine* stateMachine;
+FeedbackTask* feedbackTask;
 
 void setup() {
     Serial.begin(115200);
@@ -39,16 +45,15 @@ void setup() {
     scale = new MockLoadCell();
     scale->init();
 
+    stateMachine = new StateMachine(scale);
+    feedbackTask = new FeedbackTask(statusLeds, 6);
+
     Serial.println("Mock system setup complete. Ready for app logic development.");
 }
 
 void loop() {
-    // Current loop just demonstrates mocks are working
-    if (userButton->isPressed()) {
-        Serial.println("Main: Mock Button Press Detected!");
-        for(int i = 0; i < 6; i++) statusLeds[i]->toggle();
-        Serial.printf("Main: Scale reading: %.2f g\n", scale->getWeight());
-    }
-    
+    stateMachine->update();
+    feedbackTask->update();
+
     delay(100);
 }
