@@ -7,12 +7,22 @@ Mic* mic;
 Led* leds[6];
 const uint8_t LED_PINS[] = { LED1_PIN, LED2_PIN, LED3_PIN, LED4_PIN, LED5_PIN, LED6_PIN };
 
-// We want to record 5 seconds at 16000Hz (16-bit Mono)
-// Math: 5 seconds * 16,000 samples/sec * 2 bytes/sample = 160,000 bytes.
-// Since 160KB allocated in one chunk can fail due to RAM fragmentation,
-// we break it into 10 smaller buffers of 16KB each.
-#define NUM_BUFFERS 10
-#define BUF_SIZE 16000 
+#ifdef USE_32KHZ_MIC
+    // We want to record better quality: 3 seconds at 32000Hz (16-bit Mono)
+    // Math: 3 seconds * 32,000 samples/sec * 2 bytes/sample = 192,000 bytes.
+    // We break it into 6 smaller buffers of 32KB each.
+    #define NUM_BUFFERS 6
+    #define BUF_SIZE 32000 
+    const uint32_t SAMPLE_RATE = 32000;
+#else
+    // We want to record standard quality: 5 seconds at 16000Hz (16-bit Mono)
+    // Math: 5 seconds * 16,000 samples/sec * 2 bytes/sample = 160,000 bytes.
+    // We break it into 10 smaller buffers of 16KB each.
+    #define NUM_BUFFERS 10
+    #define BUF_SIZE 16000 
+    const uint32_t SAMPLE_RATE = 16000;
+#endif
+
 uint8_t* buffers[NUM_BUFFERS];
 
 void setup() {
@@ -20,7 +30,7 @@ void setup() {
     // Wait slightly to ensure PC serial monitor connects
     delay(1000); 
     
-    Serial.println("Starting Microphone Test...");
+    Serial.printf("Starting Microphone Test (%d Hz)...\n", SAMPLE_RATE);
     
     // Initialize LEDs
     for (int i = 0; i < 6; i++) {
@@ -29,7 +39,7 @@ void setup() {
     }
 
     // Attempt memory allocation before starting
-    Serial.println("Allocating recording memory (160KB)...");
+    Serial.printf("Allocating recording memory (%d bytes)...\n", (NUM_BUFFERS * BUF_SIZE));
     for (int i = 0; i < NUM_BUFFERS; i++) {
         buffers[i] = (uint8_t*)malloc(BUF_SIZE);
         if (!buffers[i]) {
@@ -38,7 +48,7 @@ void setup() {
         }
     }
     
-    mic = new Mic();
+    mic = new Mic(SAMPLE_RATE);
     mic->init();
     
     Serial.println("Initialization complete! Waiting 1 second before starting...");

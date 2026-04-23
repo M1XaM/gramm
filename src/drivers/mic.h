@@ -12,9 +12,11 @@ private:
     int bck_pin = MIC_I2S_BCK_PIN;       // SCK
     int ws_pin = MIC_I2S_WS_PIN;        // WS
     int data_out_pin = MIC_I2S_SD_PIN;  // SD
-    int sample_rate = 16000;
+    uint32_t sample_rate;
 
 public:
+    explicit Mic(uint32_t rate = 16000) : sample_rate(rate) {}
+
     void init() override {
         // I2S Configuration for ESP32 and INMP441 Microphone
         i2s_config_t i2s_config = {
