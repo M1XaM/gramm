@@ -5,7 +5,7 @@
 #include "../drivers/button.h"
 
 LoadCell* loadCell;
-Led* leds[6];
+Led* statusLed;
 Button* button;
 
 bool calibrationDone = false;
@@ -16,13 +16,10 @@ void setup() {
     Serial.begin(115200);
     Serial.println("Starting Load Cell Test...");
 
-    // Initialize LEDs
-    uint8_t ledPins[] = {LED1_PIN, LED2_PIN, LED3_PIN, LED4_PIN, LED5_PIN, LED6_PIN};
-    for (int i = 0; i < 6; i++) {
-        leds[i] = new Led(ledPins[i]);
-        leds[i]->init();
-        leds[i]->turnOff();
-    }
+    // Initialize LED
+    statusLed = new Led(LED_PIN);
+    statusLed->init();
+    statusLed->turnOff();
 
     // Initialize Button
     button = new Button(BUTTON_PIN);
@@ -51,26 +48,20 @@ void loop() {
     if (button->isPressed()) {
         Serial.println("Button pressed! Re-taring to 0...");
         loadCell->tare();
-        for (int i = 0; i < 6; i++) {
-            leds[i]->turnOff();
-        }
+        statusLed->turnOff();
         delay(500); // Simple debounce
         return;     // Skip the rest of the loop for this iteration
     }
 
     float currentWeight = loadCell->getWeight();
 
-    // If the weight deviates significantly from 0 (tare point), turn on LEDs
+    // If the weight deviates significantly from 0 (tare point), turn on LED
     if (abs(currentWeight) > THRESHOLD) {
-        for (int i = 0; i < 6; i++) {
-            leds[i]->turnOn();
-        }
-        Serial.printf("Weight: %.2f - LEDs ON\n", currentWeight);
+        statusLed->turnOn();
+        Serial.printf("Weight: %.2f - LED ON\n", currentWeight);
     } else {
-        for (int i = 0; i < 6; i++) {
-            leds[i]->turnOff();
-        }
-        Serial.printf("Weight: %.2f - LEDs OFF\n", currentWeight);
+        statusLed->turnOff();
+        Serial.printf("Weight: %.2f - LED OFF\n", currentWeight);
     }
     
     delay(100);

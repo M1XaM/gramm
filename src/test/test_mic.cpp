@@ -4,8 +4,7 @@
 #include "../drivers/led.h"
 
 Mic* mic;
-Led* leds[6];
-const uint8_t LED_PINS[] = { LED1_PIN, LED2_PIN, LED3_PIN, LED4_PIN, LED5_PIN, LED6_PIN };
+Led* statusLed;
 
 #ifdef USE_32KHZ_MIC
     // We want to record better quality: 3 seconds at 32000Hz (16-bit Mono)
@@ -32,11 +31,9 @@ void setup() {
     
     Serial.printf("Starting Microphone Test (%d Hz)...\n", SAMPLE_RATE);
     
-    // Initialize LEDs
-    for (int i = 0; i < 6; i++) {
-        leds[i] = new Led(LED_PINS[i]);
-        leds[i]->init();
-    }
+    // Initialize LED
+    statusLed = new Led(LED_PIN);
+    statusLed->init();
 
     // Attempt memory allocation before starting
     Serial.printf("Allocating recording memory (%d bytes)...\n", (NUM_BUFFERS * BUF_SIZE));
@@ -56,20 +53,16 @@ void setup() {
     
     Serial.println("---START_RECORDING---");
     
-    // Turn ON all LEDs to indicate recording status
-    for (int i = 0; i < 6; i++) {
-        leds[i]->turnOn();
-    }
+    // Turn ON LED to indicate recording status
+    statusLed->turnOn();
 
     // Record into RAM as fast as possible to avoid missing audio samples
     for (int i = 0; i < NUM_BUFFERS; i++) {
         mic->readChunk((char*)buffers[i], BUF_SIZE);
     }
     
-    // Turn OFF all LEDs to indicate recording finished
-    for (int i = 0; i < 6; i++) {
-        leds[i]->turnOff();
-    }
+    // Turn OFF LED to indicate recording finished
+    statusLed->turnOff();
 
     Serial.println("Recording finished! Streaming audio to PC...");
     delay(500); // Small breath for serial reliability

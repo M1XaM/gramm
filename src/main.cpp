@@ -8,7 +8,7 @@
 #include "test/mocks/mock_load_cell.h"
 
 IButton* userButton;
-ILed* statusLeds[6];
+ILed* statusLed;
 IMic* recorder;
 ILoadCell* scale;
 
@@ -21,17 +21,9 @@ void setup() {
     userButton = new MockButton();
     userButton->init();
 
-    // Mapping LEDs
-    statusLeds[0] = new MockLed(LED1_PIN);
-    statusLeds[1] = new MockLed(LED2_PIN);
-    statusLeds[2] = new MockLed(LED3_PIN);
-    statusLeds[3] = new MockLed(LED4_PIN);
-    statusLeds[4] = new MockLed(LED5_PIN);
-    statusLeds[5] = new MockLed(LED6_PIN);
-
-    for(int i = 0; i < 6; i++) {
-        statusLeds[i]->init();
-    }
+    // Mapping LED
+    statusLed = new MockLed(LED_PIN);
+    statusLed->init();
 
     recorder = new MockMic();
     recorder->init();
@@ -46,7 +38,7 @@ void loop() {
     // Current loop just demonstrates mocks are working
     if (userButton->isPressed()) {
         Serial.println("Main: Mock Button Press Detected!");
-        for(int i = 0; i < 6; i++) statusLeds[i]->toggle();
+        statusLed->toggle();
         Serial.printf("Main: Scale reading: %.2f g\n", scale->getWeight());
     }
     
