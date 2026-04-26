@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include "../drivers/interfaces/load_cell_interface.h"
 #include "../config.h"
+#include "logger.h"
+#include "session_log.h"
 
 enum BrushState {
     HOME,
@@ -11,6 +13,7 @@ enum BrushState {
     FINISHED
 };
 
+// Single-writer (StateMachine) / multi-reader. Atomic on ESP32 — no mutex needed.
 extern volatile BrushState currentState;
 
 class StateMachine {
@@ -28,22 +31,29 @@ public:
         switch (currentState) {
             case HOME:
                 if (weight < LIFT_THRESHOLD_GRAMS) {
+                    resetSessionLog();
+                    currentSession.startTimeMs = millis();
                     currentState = LIFTED;
-                    Serial.println("[STATE] HOME -> LIFTED");
+                    safeLog("[STATE] HOME -> LIFTED  | session started");
                 }
                 break;
 
             case LIFTED:
                 if (weight >= LIFT_THRESHOLD_GRAMS) {
+                    currentSession.endTimeMs = millis();
+                    currentSession.durationMs =
+                        currentSession.endTimeMs - currentSession.startTimeMs;
+                    currentSession.ready = true;
                     currentState = FINISHED;
                     finishedAt = millis();
-                    Serial.println("[STATE] LIFTED -> FINISHED");
+                    safeLogf("[STATE] LIFTED -> FINISHED | session saved: duration=%lums, brushing=%us",
+                             currentSession.durationMs, currentSession.brushingSeconds);
                 }
                 break;
 
             case FINISHED:
                 if (millis() - finishedAt >= FINISHED_HOLD_MS) {
-                    Serial.println("[STATE] Session ended. FINISHED -> HOME");
+                    safeLog("[STATE] Session ended. FINISHED -> HOME");
                     currentState = HOME;
                 }
                 break;
