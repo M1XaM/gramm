@@ -24,6 +24,7 @@ Interactive docs: `http://127.0.0.1:8000/docs`.
 | POST   | `/brushing/sessions`                    | create or overwrite one `(date, slot)` session   |
 | GET    | `/brushing/sessions?from=YYYY-MM-DD&to=…` | list sessions in a date range                   |
 | GET    | `/brushing/daily?from=YYYY-MM-DD&to=…`  | aggregate by date (morning_seconds / evening_seconds per day) |
+| WS     | `/device/stream`                        | live device message feed for the mobile Dev Console (currently a simulator) |
 
 ## Data
 
@@ -36,9 +37,9 @@ brushing_sessions(date TEXT, slot TEXT, seconds INT, updated_at TEXT, PK(date, s
 `slot` is `'morning'` or `'evening'`. Repeated POSTs for the same `(date, slot)`
 overwrite — the device may resend after a dropped connection.
 
-## Not yet implemented (task 9b)
+## Not yet implemented
 
-- WebSocket live stream (`/device/stream`) feeding the mobile Dev Console.
+- Real device fan-out for `/device/stream` (currently emits simulated readings).
 - Device auth / registration.
-- Replacing `useConnectionMock` in the mobile client with a real transport
-  that calls these endpoints.
+- Mobile uses `EXPO_PUBLIC_API_URL` to point at this server; default is
+  `http://localhost:8000`.

@@ -14,7 +14,7 @@ Roadmap
 [x] 7. Add dev modal on Connection screen: live JSON stream + history
 [x] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations) + liquid-glass tab bar
 [x] 9a. /server FastAPI + SQLite skeleton with TDD: /health, POST /brushing/sessions (upsert), GET /brushing/sessions, GET /brushing/daily
-[ ] 9b. Replace mobile useConnectionMock with a real transport — HTTP calls for history + WebSocket live stream — wired against /server
+[x] 9b. Replace mobile useConnectionMock with a real transport — HTTP calls for history + WebSocket live stream — wired against /server
 
 Log
 ---
@@ -93,6 +93,29 @@ Log
   hairline top border. (tabs)/_layout.tsx now uses tabBarBackground + an absolute-positioned
   transparent tabBarStyle so screen content scrolls behind the glass. Added pb-32 to each screen
   so the last content row isn't permanently hidden under the bar. `npx tsc --noEmit` passes.
+
+2026-04-26 — Task 9b: Wired the mobile client to /server. Server: added
+  app/routes/device_stream.py with WebSocket endpoint /device/stream — sends a
+  hello frame on accept, then loops a simulator (battery / loadcell / button /
+  mic, 0.2s cadence) until the client disconnects. STREAM_INTERVAL_S is module-
+  level so tests/conftest.py monkeypatches it to 0; new tests/test_device_stream.py
+  verifies hello + message shape + battery bounds. Registered the router in
+  app/main.py. README updated. Mobile: added lib/api.ts (fetch wrapper, base
+  URL from EXPO_PUBLIC_API_URL with localhost:8000 default; getDaily / getSessions /
+  postSession / getHealth + toIsoDate helper, WS_BASE_URL derived by swapping
+  http→ws). Replaced hooks/use-connection-mock.ts with hooks/use-connection.ts
+  (same public ConnectionApi shape, but backed by `new WebSocket(...)/device/stream`)
+  — onopen flips status to connected and stamps lastConnectedAt, onmessage
+  parses JSON (drops the hello frame, validates type ∈ {battery,loadcell,button,
+  mic}, updates batteryPercent on battery messages), onerror/onclose flip back
+  to disconnected and tear the socket down; cleanup on unmount. Added
+  hooks/use-brushing-history.ts: useBrushingMonth(year, month, today) and
+  useBrushingRange(start, end) call /brushing/daily, merge results over
+  brushingForMonth so the UI keeps working when the server is unreachable or
+  the table is empty. calendar.tsx + stats.tsx now consume the history hooks
+  instead of importing brushingForMonth directly. connection.tsx + dev-console.tsx
+  import from use-connection. `npx tsc --noEmit` and `npx expo lint` both clean;
+  server pytest 11/11 (3 new for /device/stream).
 
 2026-04-21 — Task 9a: Stood up /server (sibling directory, untracked before). Python 3.12 + FastAPI
   + SQLite per server/SPECS.md. TDD: wrote pytest cases first (tests/test_health.py,

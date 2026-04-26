@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from app.routes.brushing import router as brushing_router
+from app.routes.device_stream import router as device_stream_router
 from app.schemas import HealthOut
 
 
@@ -17,6 +18,7 @@ def create_app() -> FastAPI:
         return HealthOut()
 
     app.include_router(brushing_router)
+    app.include_router(device_stream_router)
     return app
 
 

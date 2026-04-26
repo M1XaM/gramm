@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useConnectionMock, type Status } from '@/hooks/use-connection-mock';
+import { useConnection, type Status } from '@/hooks/use-connection';
 import { formatRelative } from '@/lib/time';
 
 const DOT_COLOR: Record<Status, string> = {
@@ -35,7 +35,7 @@ export default function ConnectionScreen() {
   const iconColor = Colors[colorScheme].icon;
   const mutedColor = Colors[colorScheme].muted;
 
-  const conn = useConnectionMock();
+  const conn = useConnection();
   const [devOpen, setDevOpen] = useState(false);
 
   // Force re-render every 30s so "Xm ago" stays fresh without per-second churn.

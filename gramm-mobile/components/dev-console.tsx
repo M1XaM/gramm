@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import type { DeviceMessage, Status } from '@/hooks/use-connection-mock';
+import type { DeviceMessage, Status } from '@/hooks/use-connection';
 
 type DevConsoleProps = {
   visible: boolean;

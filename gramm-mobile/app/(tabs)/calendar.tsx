@@ -6,7 +6,7 @@ import { DayCircle } from '@/components/day-circle';
 import { MonthView } from '@/components/month-view';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
-import { brushingForMonth } from '@/lib/mock-brushing';
+import { useBrushingMonth } from '@/hooks/use-brushing-history';
 
 type LegendRow = { label: string; morning?: number; evening?: number };
 
@@ -25,10 +25,7 @@ export default function CalendarScreen() {
     month: today.getMonth(),
   }));
 
-  const days = useMemo(
-    () => brushingForMonth(view.year, view.month, today),
-    [view.year, view.month, today],
-  );
+  const { days } = useBrushingMonth(view.year, view.month, today);
 
   const goPrev = () => {
     setView(({ year, month }) =>

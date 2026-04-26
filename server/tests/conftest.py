@@ -7,6 +7,14 @@ from fastapi.testclient import TestClient
 
 from app.db import Database, get_db
 from app.main import create_app
+from app.routes import device_stream
+
+
+@pytest.fixture(autouse=True)
+def _fast_stream(monkeypatch) -> None:
+    # The /device/stream endpoint sleeps between sends in production. Tests
+    # drain messages synchronously, so collapse the wait to keep them fast.
+    monkeypatch.setattr(device_stream, "STREAM_INTERVAL_S", 0)
 
 
 @pytest.fixture()

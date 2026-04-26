@@ -6,32 +6,27 @@ import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useBrushingRange } from '@/hooks/use-brushing-history';
 import { computeStats, formatDuration } from '@/lib/brushing-stats';
-import { brushingForMonth, type BrushingDay } from '@/lib/mock-brushing';
-
-/**
- * Stats pull from the last ~60 days across two months so short/streak numbers
- * are meaningful. Swap for real history in task 9.
- */
-function last60DaysOfBrushing(today: Date): BrushingDay[] {
-  const y = today.getFullYear();
-  const m = today.getMonth();
-  const prevY = m === 0 ? y - 1 : y;
-  const prevM = m === 0 ? 11 : m - 1;
-
-  const prev = brushingForMonth(prevY, prevM, today);
-  const cur = brushingForMonth(y, m, today);
-  return [...prev, ...cur];
-}
 
 export default function StatsScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const mutedColor = Colors[colorScheme].muted;
 
-  const stats = useMemo(() => {
+  const { start, end } = useMemo(() => {
     const today = new Date();
-    return computeStats(last60DaysOfBrushing(today));
+    const y = today.getFullYear();
+    const m = today.getMonth();
+    const prevY = m === 0 ? y - 1 : y;
+    const prevM = m === 0 ? 11 : m - 1;
+    return {
+      start: new Date(prevY, prevM, 1),
+      end: new Date(y, m + 1, 0),
+    };
   }, []);
+
+  const { days } = useBrushingRange(start, end);
+  const stats = useMemo(() => computeStats(days), [days]);
 
   return (
     <SafeAreaView
