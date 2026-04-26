@@ -7,47 +7,60 @@
 
 class FeedbackTask {
 private:
-    ILed** leds;
-    size_t count;
-    size_t currentIndex = 0;
+    ILed* led;
+    BrushState lastState = HOME;
     unsigned long lastChange = 0;
-    bool active = false;
-    static const unsigned long STEP_MS = 500;
+    bool ledOn = false;
+    int flashCount = 0;
 
-    void allOff() {
-        for (size_t i = 0; i < count; i++) {
-            leds[i]->turnOff();
-        }
+    static const unsigned long SLOW_BLINK_MS = 500;
+    static const unsigned long FAST_BLINK_MS = 100;
+    static const int FINISHED_FLASHES = 3;
+
+    void setLed(bool on) {
+        if (on) led->turnOn();
+        else led->turnOff();
+        ledOn = on;
     }
 
 public:
-    FeedbackTask(ILed** leds, size_t count) : leds(leds), count(count) {}
+    FeedbackTask(ILed* led) : led(led) {}
 
     void update() {
-        if (currentState != LIFTED) {
-            if (active) {
-                allOff();
-                active = false;
-            }
-            return;
+        BrushState state = currentState;
+
+        if (state != lastState) {
+            lastState = state;
+            lastChange = millis();
+            flashCount = 0;
+            setLed(false);
         }
 
         unsigned long now = millis();
 
-        if (!active) {
-            allOff();
-            currentIndex = 0;
-            leds[currentIndex]->turnOn();
-            lastChange = now;
-            active = true;
-            return;
-        }
+        switch (state) {
+            case HOME:
+                if (ledOn) setLed(false);
+                break;
 
-        if (now - lastChange >= STEP_MS) {
-            leds[currentIndex]->turnOff();
-            currentIndex = (currentIndex + 1) % count;
-            leds[currentIndex]->turnOn();
-            lastChange = now;
+            case LIFTED:
+                if (now - lastChange >= SLOW_BLINK_MS) {
+                    setLed(!ledOn);
+                    lastChange = now;
+                }
+                break;
+
+            case FINISHED:
+                if (flashCount >= FINISHED_FLASHES * 2) {
+                    if (ledOn) setLed(false);
+                    break;
+                }
+                if (now - lastChange >= FAST_BLINK_MS) {
+                    setLed(!ledOn);
+                    lastChange = now;
+                    flashCount++;
+                }
+                break;
         }
     }
 };

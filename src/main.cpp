@@ -10,7 +10,7 @@
 #include "app/feedback_task.h"
 
 IButton* userButton;
-ILed* statusLeds[6];
+ILed* statusLed;
 IMic* recorder;
 ILoadCell* scale;
 
@@ -27,17 +27,9 @@ void setup() {
     userButton = new MockButton();
     userButton->init();
 
-    // Mapping LEDs
-    statusLeds[0] = new MockLed(LED1_PIN);
-    statusLeds[1] = new MockLed(LED2_PIN);
-    statusLeds[2] = new MockLed(LED3_PIN);
-    statusLeds[3] = new MockLed(LED4_PIN);
-    statusLeds[4] = new MockLed(LED5_PIN);
-    statusLeds[5] = new MockLed(LED6_PIN);
-
-    for(int i = 0; i < 6; i++) {
-        statusLeds[i]->init();
-    }
+    // Mapping LED
+    statusLed = new MockLed(LED_PIN);
+    statusLed->init();
 
     recorder = new MockMic();
     recorder->init();
@@ -46,7 +38,7 @@ void setup() {
     scale->init();
 
     stateMachine = new StateMachine(scale);
-    feedbackTask = new FeedbackTask(statusLeds, 6);
+    feedbackTask = new FeedbackTask(statusLed);
 
     Serial.println("Mock system setup complete. Ready for app logic development.");
 }
@@ -54,6 +46,5 @@ void setup() {
 void loop() {
     stateMachine->update();
     feedbackTask->update();
-
     delay(100);
 }
