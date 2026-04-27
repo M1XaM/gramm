@@ -18,4 +18,6 @@
 // --- Visual Output (LED) ---
 #define LED_PIN 22
 
+#define LIFT_THRESHOLD_GRAMS 5.0f
+
 #endif // CONFIG_H
