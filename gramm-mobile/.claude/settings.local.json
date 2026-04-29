@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npx tsc *)",
+      "Bash(npx expo *)",
+      "Bash(py --version)",
+      "Bash(py -m venv .venv)",
+      "Bash(./.venv/Scripts/python.exe -m pip install --quiet --upgrade pip)",
+      "Bash(./.venv/Scripts/python.exe -m pip install --quiet -r requirements.txt)",
+      "Bash(./.venv/Scripts/python.exe -m pytest)",
+      "Bash(git -C \"E:/pbl GRAMM/gramm\" add server/ gramm-mobile/progress.txt)",
+      "Bash(git -C \"E:/pbl GRAMM/gramm\" status)"
+    ]
+  }
+}

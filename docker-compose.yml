@@ -1,0 +1,40 @@
+services:
+  server:
+    build:
+      context: ./server
+    container_name: gramm-server
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persist SQLite across rebuilds
+      - ./server/data:/app/data
+      # Live reload during dev
+      - ./server/app:/app/app
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    restart: unless-stopped
+
+  mobile:
+    build:
+      context: ./gramm-mobile
+    container_name: gramm-mobile
+    ports:
+      - "8081:8081"
+      - "19000:19000"
+      - "19001:19001"
+      - "19002:19002"
+    volumes:
+      - ./gramm-mobile:/app
+      # Keep container's node_modules — host's may be wrong arch (Windows vs Linux)
+      - /app/node_modules
+    environment:
+      # Reachable from the user's browser, not from inside the container
+      - EXPO_PUBLIC_API_URL=http://localhost:8000
+      - CHOKIDAR_USEPOLLING=1
+      - WATCHPACK_POLLING=true
+      - EXPO_NO_TELEMETRY=1
+    depends_on:
+      - server
+    stdin_open: true
+    tty: true
