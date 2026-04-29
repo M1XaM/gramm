@@ -1,27 +1,14 @@
 import { BlurView } from 'expo-blur';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
 /**
  * Liquid-glass tab bar background: translucent blur + a thin hairline tint so
- * the bar reads as a distinct surface over scrolling content. On platforms
- * where BlurView falls back to a solid color we still get a subtle tinted
- * overlay from the View layer.
+ * the bar reads as a distinct surface over scrolling content. The app is
+ * pinned to dark, so we tune the tint and overlay for the dark palette.
  */
-export function TabBarBackground() {
-  const scheme = useColorScheme() ?? 'light';
-  const tint =
-    Platform.OS === 'ios'
-      ? scheme === 'dark'
-        ? 'systemUltraThinMaterialDark'
-        : 'systemUltraThinMaterialLight'
-      : scheme === 'dark'
-        ? 'dark'
-        : 'light';
-
-  const overlay =
-    scheme === 'dark' ? 'rgba(20,18,24,0.55)' : 'rgba(255,255,255,0.55)';
+export const TabBarBackground = () => {
+  const tint = Platform.OS === 'ios' ? 'systemUltraThinMaterialDark' : 'dark';
+  const overlay = 'rgba(23, 30, 43, 0.72)';
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -38,9 +25,9 @@ export function TabBarBackground() {
           left: 0,
           right: 0,
           height: StyleSheet.hairlineWidth,
-          backgroundColor: scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
+          backgroundColor: 'rgba(255,255,255,0.08)',
         }}
       />
     </View>
   );
-}
+};

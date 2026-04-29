@@ -22,22 +22,20 @@ const labelByVariant: Record<Variant, string> = {
   text: 'text-primary dark:text-primary-dark',
 };
 
-export function Button({
+export const Button = ({
   label,
   variant = 'filled',
   block = false,
   className = '',
   ...rest
-}: ButtonProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      className={`rounded-md3-xl px-5 py-3 items-center justify-center ${containerByVariant[variant]} ${
-        block ? 'w-full' : 'self-start'
-      } ${className}`}
-      {...rest}
-    >
-      <Text className={`text-base font-semibold ${labelByVariant[variant]}`}>{label}</Text>
-    </Pressable>
-  );
-}
+}: ButtonProps) => (
+  <Pressable
+    accessibilityRole="button"
+    className={`rounded-md3-xl px-5 py-3 items-center justify-center ${containerByVariant[variant]} ${
+      block ? 'w-full' : 'self-start'
+    } ${className}`}
+    {...rest}
+  >
+    <Text className={`text-base font-semibold ${labelByVariant[variant]}`}>{label}</Text>
+  </Pressable>
+);

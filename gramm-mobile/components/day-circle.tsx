@@ -13,13 +13,13 @@ export type BrushBucket = 'none' | 'short' | 'ok' | 'good' | 'great';
  *   < 120s → great (near target)
  *   ≥ 120s → great (hit the target)
  */
-export function bucketFor(seconds: number | undefined): BrushBucket {
+export const bucketFor = (seconds: number | undefined): BrushBucket => {
   if (seconds === undefined || seconds <= 0) return 'none';
   if (seconds < 30) return 'short';
   if (seconds < 60) return 'ok';
   if (seconds < 90) return 'good';
   return 'great';
-}
+};
 
 // Use concrete classes (not template-interpolated) so tailwind's JIT picks them up.
 const bgByBucket: Record<BrushBucket, string> = {
@@ -45,12 +45,12 @@ type DayCircleProps = {
  * A day indicator: a circle split vertically into a left (morning) half and a
  * right (evening) half, each tinted by brushing duration.
  */
-export function DayCircle({
+export const DayCircle = ({
   morningSeconds,
   eveningSeconds,
   label,
   size = 40,
-}: DayCircleProps) {
+}: DayCircleProps) => {
   const morningBg = bgByBucket[bucketFor(morningSeconds)];
   const eveningBg = bgByBucket[bucketFor(eveningSeconds)];
 
@@ -71,4 +71,4 @@ export function DayCircle({
       )}
     </View>
   );
-}
+};

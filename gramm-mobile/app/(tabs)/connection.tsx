@@ -13,9 +13,9 @@ import { useConnection, type Status } from '@/hooks/use-connection';
 import { formatRelative } from '@/lib/time';
 
 const DOT_COLOR: Record<Status, string> = {
-  disconnected: '#9CA3AF',
-  connecting: '#FBBF24',
-  connected: '#22C55E',
+  disconnected: '#8E91A9',
+  connecting: '#FFC311',
+  connected: '#08C291',
 };
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -24,14 +24,14 @@ const STATUS_LABEL: Record<Status, string> = {
   connected: 'Connected',
 };
 
-function batteryIcon(pct: number | null): 'battery.100' | 'battery.25' | 'questionmark.circle' {
+const batteryIcon = (pct: number | null): 'battery.100' | 'battery.25' | 'questionmark.circle' => {
   if (pct === null) return 'questionmark.circle';
   if (pct <= 20) return 'battery.25';
   return 'battery.100';
-}
+};
 
-export default function ConnectionScreen() {
-  const colorScheme = useColorScheme() ?? 'light';
+const ConnectionScreen = () => {
+  const colorScheme = useColorScheme();
   const iconColor = Colors[colorScheme].icon;
   const mutedColor = Colors[colorScheme].muted;
 
@@ -55,7 +55,7 @@ export default function ConnectionScreen() {
           <ThemedText type="title">Connection</ThemedText>
           <Button label="Dev" variant="text" onPress={() => setDevOpen(true)} />
         </View>
-        <ThemedText className="mt-1 opacity-70">
+        <ThemedText className="mt-1 text-on-surface-muted dark:text-on-surface-muted-dark">
           Your Gramm device and its latest state.
         </ThemedText>
 
@@ -116,4 +116,6 @@ export default function ConnectionScreen() {
       />
     </SafeAreaView>
   );
-}
+};
+
+export default ConnectionScreen;

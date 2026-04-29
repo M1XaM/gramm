@@ -2,7 +2,7 @@
  * Short relative-time formatter. "Just now" for <60s, "Xm ago" up to an hour,
  * "Xh ago" up to a day, otherwise a locale date.
  */
-export function formatRelative(when: Date | null, now: Date = new Date()): string {
+export const formatRelative = (when: Date | null, now: Date = new Date()): string => {
   if (when === null) return 'Never';
   const deltaMs = now.getTime() - when.getTime();
   if (deltaMs < 0) return 'Just now';
@@ -17,4 +17,4 @@ export function formatRelative(when: Date | null, now: Date = new Date()): strin
   if (hr < 24) return `${hr}h ago`;
 
   return when.toLocaleDateString();
-}
+};

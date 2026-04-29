@@ -19,7 +19,7 @@ export type Stats = {
  * represent an acknowledged miss). A day with no slot data at all counts as
  * missed.
  */
-export function computeStats(days: BrushingDay[]): Stats {
+export const computeStats = (days: BrushingDay[]): Stats => {
   const sessions: number[] = [];
   let hadAny = false;
 
@@ -86,13 +86,13 @@ export function computeStats(days: BrushingDay[]): Stats {
     totalSessions: sessions.length,
     recommendations,
   };
-}
+};
 
 /** Formats a seconds value as "m:ss", or "—" for null. */
-export function formatDuration(seconds: number | null): string {
+export const formatDuration = (seconds: number | null): string => {
   if (seconds === null) return '—';
   const s = Math.round(seconds);
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return `${m}:${rem.toString().padStart(2, '0')}`;
-}
+};

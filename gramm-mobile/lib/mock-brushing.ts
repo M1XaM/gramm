@@ -17,37 +17,37 @@ export type BrushingDay = {
  * Cheap pseudo-random in [0, 1) seeded by four small ints. Good enough to
  * look varied in the UI; not cryptographically anything.
  */
-function hash(a: number, b: number, c: number, d: number): number {
+const hash = (a: number, b: number, c: number, d: number): number => {
   let h = (a * 374761393 + b * 668265263 + c * 2147483647 + d * 1013904223) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822507);
   h = Math.imul(h ^ (h >>> 13), 3266489909);
   h ^= h >>> 16;
   return (h >>> 0) / 0xffffffff;
-}
+};
 
 /**
  * Roll a seconds value for one brushing slot. ~15% of slots return undefined
  * (missed); otherwise a value in 0-150s with a slight bias toward the "good"
  * range so the calendar doesn't look uniformly bad.
  */
-function slotSeconds(year: number, month: number, day: number, slot: 0 | 1): number | undefined {
+const slotSeconds = (year: number, month: number, day: number, slot: 0 | 1): number | undefined => {
   const r = hash(year, month, day, slot);
   if (r < 0.12) return undefined;
   if (r < 0.22) return Math.floor(hash(year, month, day, slot + 10) * 30);
   if (r < 0.45) return 30 + Math.floor(hash(year, month, day, slot + 20) * 30);
   if (r < 0.75) return 60 + Math.floor(hash(year, month, day, slot + 30) * 30);
   return 90 + Math.floor(hash(year, month, day, slot + 40) * 60);
-}
+};
 
 /**
  * Generate one month of brushing data. `month` is 0-indexed like Date.
  * Future days (relative to `today`) return undefined for both slots.
  */
-export function brushingForMonth(
+export const brushingForMonth = (
   year: number,
   month: number,
   today: Date = new Date(),
-): BrushingDay[] {
+): BrushingDay[] => {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const todayY = today.getFullYear();
   const todayM = today.getMonth();
@@ -72,4 +72,4 @@ export function brushingForMonth(
     });
   }
   return out;
-}
+};

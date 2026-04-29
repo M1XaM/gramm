@@ -7,17 +7,15 @@ type SurfaceProps = ViewProps & {
   container?: boolean;
 };
 
-export function Surface({
+export const Surface = ({
   className = '',
   elevated = false,
   container = false,
   ...rest
-}: SurfaceProps) {
+}: SurfaceProps) => {
   const base = container
     ? 'bg-surface-container dark:bg-surface-container-dark'
     : 'bg-surface dark:bg-surface-dark';
-  const shadow = elevated
-    ? 'shadow-md shadow-black/20 dark:shadow-black/60'
-    : '';
+  const shadow = elevated ? 'shadow-md shadow-black/30 dark:shadow-black/70' : '';
   return <View className={`${base} ${shadow} rounded-md3-lg ${className}`} {...rest} />;
-}
+};

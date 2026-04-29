@@ -19,7 +19,7 @@ export type HistoryState = {
   fromServer: boolean;
 };
 
-function dailyByDay(dto: DailyDto[]): Map<number, DailyDto> {
+const dailyByDay = (dto: DailyDto[]): Map<number, DailyDto> => {
   const map = new Map<number, DailyDto>();
   for (const row of dto) {
     // row.date is YYYY-MM-DD
@@ -27,14 +27,14 @@ function dailyByDay(dto: DailyDto[]): Map<number, DailyDto> {
     if (!Number.isNaN(day)) map.set(day, row);
   }
   return map;
-}
+};
 
-function mergeWithMock(
+const mergeWithMock = (
   year: number,
   month: number,
   today: Date,
   serverRows: DailyDto[],
-): { days: BrushingDay[]; fromServer: boolean } {
+): { days: BrushingDay[]; fromServer: boolean } => {
   const mock = brushingForMonth(year, month, today);
   if (serverRows.length === 0) return { days: mock, fromServer: false };
 
@@ -49,9 +49,58 @@ function mergeWithMock(
     };
   });
   return { days: merged, fromServer: true };
-}
+};
 
-export function useBrushingMonth(year: number, month: number, today: Date): HistoryState {
+const stitchMonths = (start: Date, end: Date, today: Date): BrushingDay[] => {
+  const out: BrushingDay[] = [];
+  let y = start.getFullYear();
+  let m = start.getMonth();
+  const endY = end.getFullYear();
+  const endM = end.getMonth();
+  while (y < endY || (y === endY && m <= endM)) {
+    out.push(...brushingForMonth(y, m, today));
+    if (m === 11) {
+      y += 1;
+      m = 0;
+    } else {
+      m += 1;
+    }
+  }
+  return out;
+};
+
+const stitchMonthsWithServer = (
+  start: Date,
+  end: Date,
+  today: Date,
+  serverRows: DailyDto[],
+): { days: BrushingDay[]; fromServer: boolean } => {
+  const out: BrushingDay[] = [];
+  let y = start.getFullYear();
+  let m = start.getMonth();
+  const endY = end.getFullYear();
+  const endM = end.getMonth();
+  let any = false;
+  while (y < endY || (y === endY && m <= endM)) {
+    const monthRows = serverRows.filter((r) => {
+      const ry = Number(r.date.slice(0, 4));
+      const rm = Number(r.date.slice(5, 7)) - 1;
+      return ry === y && rm === m;
+    });
+    const merged = mergeWithMock(y, m, today, monthRows);
+    if (merged.fromServer) any = true;
+    out.push(...merged.days);
+    if (m === 11) {
+      y += 1;
+      m = 0;
+    } else {
+      m += 1;
+    }
+  }
+  return { days: out, fromServer: any };
+};
+
+export const useBrushingMonth = (year: number, month: number, today: Date): HistoryState => {
   const [state, setState] = useState<HistoryState>(() => ({
     days: brushingForMonth(year, month, today),
     loading: true,
@@ -92,9 +141,9 @@ export function useBrushingMonth(year: number, month: number, today: Date): Hist
   }, [year, month, today]);
 
   return state;
-}
+};
 
-export function useBrushingRange(start: Date, end: Date): HistoryState {
+export const useBrushingRange = (start: Date, end: Date): HistoryState => {
   // start/end are full Dates; we re-derive month windows because the existing
   // BrushingDay[] is implicitly per-month. For "last 60 days" we just stitch
   // two months together — same shape as `last60DaysOfBrushing` did.
@@ -143,53 +192,4 @@ export function useBrushingRange(start: Date, end: Date): HistoryState {
   }, [startKey, endKey]);
 
   return state;
-}
-
-function stitchMonths(start: Date, end: Date, today: Date): BrushingDay[] {
-  const out: BrushingDay[] = [];
-  let y = start.getFullYear();
-  let m = start.getMonth();
-  const endY = end.getFullYear();
-  const endM = end.getMonth();
-  while (y < endY || (y === endY && m <= endM)) {
-    out.push(...brushingForMonth(y, m, today));
-    if (m === 11) {
-      y += 1;
-      m = 0;
-    } else {
-      m += 1;
-    }
-  }
-  return out;
-}
-
-function stitchMonthsWithServer(
-  start: Date,
-  end: Date,
-  today: Date,
-  serverRows: DailyDto[],
-): { days: BrushingDay[]; fromServer: boolean } {
-  const out: BrushingDay[] = [];
-  let y = start.getFullYear();
-  let m = start.getMonth();
-  const endY = end.getFullYear();
-  const endM = end.getMonth();
-  let any = false;
-  while (y < endY || (y === endY && m <= endM)) {
-    const monthRows = serverRows.filter((r) => {
-      const ry = Number(r.date.slice(0, 4));
-      const rm = Number(r.date.slice(5, 7)) - 1;
-      return ry === y && rm === m;
-    });
-    const merged = mergeWithMock(y, m, today, monthRows);
-    if (merged.fromServer) any = true;
-    out.push(...merged.days);
-    if (m === 11) {
-      y += 1;
-      m = 0;
-    } else {
-      m += 1;
-    }
-  }
-  return { days: out, fromServer: any };
-}
+};

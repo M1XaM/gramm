@@ -22,9 +22,9 @@ type MonthViewProps = {
   onNext: () => void;
 };
 
-export function MonthView({ year, month, days, onPrev, onNext }: MonthViewProps) {
-  const leadingBlanks = new Date(year, month, 1).getDay(); // 0 (Sun) - 6 (Sat)
-  const colorScheme = useColorScheme() ?? 'light';
+export const MonthView = ({ year, month, days, onPrev, onNext }: MonthViewProps) => {
+  const leadingBlanks = new Date(year, month, 1).getDay();
+  const colorScheme = useColorScheme();
   const iconColor = Colors[colorScheme].icon;
 
   const cells: (BrushingDay | null)[] = [
@@ -61,7 +61,9 @@ export function MonthView({ year, month, days, onPrev, onNext }: MonthViewProps)
       <View className="mt-3 flex-row">
         {WEEKDAYS.map((w, i) => (
           <View key={i} className="flex-1 items-center">
-            <ThemedText className="opacity-60 text-xs font-semibold">{w}</ThemedText>
+            <ThemedText className="text-xs font-semibold text-on-surface-muted dark:text-on-surface-muted-dark">
+              {w}
+            </ThemedText>
           </View>
         ))}
       </View>
@@ -89,4 +91,4 @@ export function MonthView({ year, month, days, onPrev, onNext }: MonthViewProps)
       </View>
     </View>
   );
-}
+};

@@ -37,7 +37,7 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
@@ -50,39 +50,41 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(res.status, `${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
   }
   return (await res.json()) as T;
-}
+};
 
-function toIsoDate(d: Date): string {
+const toIsoDate = (d: Date): string => {
   // Server expects YYYY-MM-DD; .toISOString() includes time + Z. Use local
   // components so "today" matches the user's wall clock.
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
+};
 
-export async function getHealth(): Promise<{ status: 'ok' }> {
-  return request('/health');
-}
+export const getHealth = async (): Promise<{ status: 'ok' }> => request('/health');
 
-export async function getDaily(from: Date | string, to: Date | string): Promise<DailyDto[]> {
+export const getDaily = async (from: Date | string, to: Date | string): Promise<DailyDto[]> => {
   const f = typeof from === 'string' ? from : toIsoDate(from);
   const t = typeof to === 'string' ? to : toIsoDate(to);
   return request(`/brushing/daily?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`);
-}
+};
 
-export async function getSessions(from: Date | string, to: Date | string): Promise<SessionDto[]> {
+export const getSessions = async (from: Date | string, to: Date | string): Promise<SessionDto[]> => {
   const f = typeof from === 'string' ? from : toIsoDate(from);
   const t = typeof to === 'string' ? to : toIsoDate(to);
   return request(`/brushing/sessions?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`);
-}
+};
 
-export async function postSession(date: Date | string, slot: Slot, seconds: number): Promise<SessionDto> {
+export const postSession = async (
+  date: Date | string,
+  slot: Slot,
+  seconds: number,
+): Promise<SessionDto> => {
   const d = typeof date === 'string' ? date : toIsoDate(date);
   return request('/brushing/sessions', {
     method: 'POST',
     body: JSON.stringify({ date: d, slot, seconds }),
   });
-}
+};
 
 export { ApiError, toIsoDate };

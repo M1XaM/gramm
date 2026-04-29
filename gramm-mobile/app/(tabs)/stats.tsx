@@ -9,8 +9,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useBrushingRange } from '@/hooks/use-brushing-history';
 import { computeStats, formatDuration } from '@/lib/brushing-stats';
 
-export default function StatsScreen() {
-  const colorScheme = useColorScheme() ?? 'light';
+const StatsScreen = () => {
+  const colorScheme = useColorScheme();
   const mutedColor = Colors[colorScheme].muted;
 
   const { start, end } = useMemo(() => {
@@ -38,7 +38,7 @@ export default function StatsScreen() {
         contentContainerClassName="px-5 pt-4 pb-32"
       >
         <ThemedText type="title">Stats</ThemedText>
-        <ThemedText className="mt-1 opacity-70">
+        <ThemedText className="mt-1 text-on-surface-muted dark:text-on-surface-muted-dark">
           Based on the last 60 days of brushing.
         </ThemedText>
 
@@ -48,7 +48,7 @@ export default function StatsScreen() {
             <ThemedText className="mt-1 text-4xl font-bold">
               {formatDuration(stats.avgSeconds)}
             </ThemedText>
-            <ThemedText className="mt-1 opacity-60 text-sm">
+            <ThemedText className="mt-1 text-sm text-on-surface-muted dark:text-on-surface-muted-dark">
               Across {stats.totalSessions} session{stats.totalSessions === 1 ? '' : 's'}.
             </ThemedText>
           </Card>
@@ -59,7 +59,7 @@ export default function StatsScreen() {
               <ThemedText className="mt-1 text-4xl font-bold">
                 {stats.maxBrushStreak}
               </ThemedText>
-              <ThemedText className="mt-1 opacity-60 text-sm">
+              <ThemedText className="mt-1 text-sm text-on-surface-muted dark:text-on-surface-muted-dark">
                 day{stats.maxBrushStreak === 1 ? '' : 's'} in a row
               </ThemedText>
             </Card>
@@ -69,7 +69,7 @@ export default function StatsScreen() {
               <ThemedText className="mt-1 text-4xl font-bold">
                 {stats.maxMissStreak}
               </ThemedText>
-              <ThemedText className="mt-1 opacity-60 text-sm">
+              <ThemedText className="mt-1 text-sm text-on-surface-muted dark:text-on-surface-muted-dark">
                 day{stats.maxMissStreak === 1 ? '' : 's'} skipped
               </ThemedText>
             </Card>
@@ -90,4 +90,6 @@ export default function StatsScreen() {
       </ScrollView>
     </SafeAreaView>
   );
-}
+};
+
+export default StatsScreen;

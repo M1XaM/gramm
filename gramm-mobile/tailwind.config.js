@@ -8,41 +8,41 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
-      // Material Design 3 palette.
-      // `-dark` suffixes are the dark-mode counterparts, paired with `dark:`
-      // class prefixes at the call site (e.g. bg-surface dark:bg-surface-dark).
+      // Onest design-system palette. `-dark` suffixes are the dark-mode
+      // counterparts, paired with `dark:` class prefixes at the call site
+      // (e.g. bg-surface dark:bg-surface-dark).
       // Keep in sync with Colors.light / Colors.dark in constants/theme.ts.
       colors: {
-        primary: '#6750A4',
-        'primary-dark': '#D0BCFF',
+        primary: '#3C50E0',
+        'primary-dark': '#3C50E0',
         'on-primary': '#FFFFFF',
-        'on-primary-dark': '#381E72',
+        'on-primary-dark': '#FFFFFF',
 
-        secondary: '#625B71',
-        'secondary-dark': '#CCC2DC',
+        secondary: '#3B4C6B',
+        'secondary-dark': '#8B9DC1',
 
-        background: '#FEF7FF',
-        'background-dark': '#141218',
+        background: '#F5F8FA',
+        'background-dark': '#171E2B',
 
         surface: '#FFFFFF',
-        'surface-dark': '#1D1B20',
-        'surface-container': '#F3EDF7',
-        'surface-container-dark': '#211F26',
+        'surface-dark': '#20293C',
+        'surface-container': '#EBF0F3',
+        'surface-container-dark': '#303F5D',
 
-        'on-surface': '#1D1B20',
-        'on-surface-dark': '#E6E0E9',
-        'on-surface-muted': '#49454F',
-        'on-surface-muted-dark': '#CAC4D0',
+        'on-surface': '#1C2434',
+        'on-surface-dark': '#FFFFFF',
+        'on-surface-muted': '#546E7A',
+        'on-surface-muted-dark': '#8E91A9',
 
-        outline: '#79747E',
-        'outline-dark': '#938F99',
+        outline: '#C1C3D7',
+        'outline-dark': '#667EAD',
 
-        // Brushing duration buckets (used by DayCircle in a later task).
-        'brush-none': '#E7E0EC',
-        'brush-short': '#F2B8B5',
-        'brush-ok': '#FFD8A8',
-        'brush-good': '#A3D9A5',
-        'brush-great': '#6750A4',
+        // Brushing duration buckets (used by DayCircle).
+        'brush-none': '#37486B',
+        'brush-short': '#D33648',
+        'brush-ok': '#328BDD',
+        'brush-good': '#2575D8',
+        'brush-great': '#08C291',
       },
       borderRadius: {
         'md3-sm': '8px',

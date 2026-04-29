@@ -1,43 +1,51 @@
 /**
- * Material Design 3 palette for the app. Keep in sync with tailwind.config.js —
- * tailwind classes (bg-surface dark:bg-surface-dark) and the useThemeColor hook
- * both resolve against this file.
+ * App palette. Sourced from the Onest design tokens (surface / font /
+ * interactive / border families). The dark palette is the default — both the
+ * NativeWind class system (`dark:` variants) and the runtime `useColorScheme`
+ * hook are pinned to 'dark' (see hooks/use-color-scheme.ts and app/_layout.tsx).
+ *
+ * Keep in sync with tailwind.config.js — `bg-surface dark:bg-surface-dark` and
+ * the useThemeColor hook both resolve against this file.
  */
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#6750A4';
-const tintColorDark = '#D0BCFF';
+const tintColorLight = '#3C50E0';
+const tintColorDark = '#5365E4';
 
 export const Colors = {
   light: {
-    text: '#1D1B20',
-    background: '#FEF7FF',
+    text: '#1C2434',
+    textMuted: '#546E7A',
+    background: '#F5F8FA',
     surface: '#FFFFFF',
-    surfaceContainer: '#F3EDF7',
-    primary: '#6750A4',
+    surfaceContainer: '#EBF0F3',
+    primary: '#3C50E0',
     onPrimary: '#FFFFFF',
-    secondary: '#625B71',
-    muted: '#49454F',
-    outline: '#79747E',
+    secondary: '#3B4C6B',
+    muted: '#546E7A',
+    outline: '#C1C3D7',
+    outlineSecondary: '#E4E6E7',
     tint: tintColorLight,
-    icon: '#49454F',
-    tabIconDefault: '#79747E',
+    icon: '#3B4C6B',
+    tabIconDefault: '#8E91A9',
     tabIconSelected: tintColorLight,
   },
   dark: {
-    text: '#E6E0E9',
-    background: '#141218',
-    surface: '#1D1B20',
-    surfaceContainer: '#211F26',
-    primary: '#D0BCFF',
-    onPrimary: '#381E72',
-    secondary: '#CCC2DC',
-    muted: '#CAC4D0',
-    outline: '#938F99',
+    text: '#FFFFFF',
+    textMuted: '#8E91A9',
+    background: '#171E2B',
+    surface: '#20293C',
+    surfaceContainer: '#303F5D',
+    primary: '#3C50E0',
+    onPrimary: '#FFFFFF',
+    secondary: '#8B9DC1',
+    muted: '#8E91A9',
+    outline: '#667EAD',
+    outlineSecondary: '#37486B',
     tint: tintColorDark,
-    icon: '#CAC4D0',
-    tabIconDefault: '#938F99',
+    icon: '#FFFFFF',
+    tabIconDefault: '#8E91A9',
     tabIconSelected: tintColorDark,
   },
 };

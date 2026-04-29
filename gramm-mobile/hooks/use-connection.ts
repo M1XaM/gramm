@@ -37,7 +37,7 @@ export type ConnectionApi = Connection & {
 const MAX_MESSAGES = 100;
 const VALID_TYPES = new Set(['battery', 'loadcell', 'button', 'mic']);
 
-function parseDeviceMessage(raw: unknown): DeviceMessage | null {
+const parseDeviceMessage = (raw: unknown): DeviceMessage | null => {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const type = obj.type;
@@ -46,9 +46,9 @@ function parseDeviceMessage(raw: unknown): DeviceMessage | null {
   if (typeof value !== 'number' && typeof value !== 'boolean') return null;
   const ts = typeof obj.ts === 'number' ? obj.ts : Date.now();
   return { ts, type: type as DeviceMessage['type'], value };
-}
+};
 
-export function useConnection(): ConnectionApi {
+export const useConnection = (): ConnectionApi => {
   const [conn, setConn] = useState<Connection>({
     status: 'disconnected',
     lastConnectedAt: null,
@@ -157,4 +157,4 @@ export function useConnection(): ConnectionApi {
   }, [cleanup]);
 
   return { ...conn, connect, disconnect, clearMessages };
-}
+};

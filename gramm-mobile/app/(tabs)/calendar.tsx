@@ -11,14 +11,14 @@ import { useBrushingMonth } from '@/hooks/use-brushing-history';
 type LegendRow = { label: string; morning?: number; evening?: number };
 
 const legend: LegendRow[] = [
-  { label: 'Missed both', morning: 0, evening: 0 },
+  { label: 'Missed', morning: 0, evening: 0 },
   { label: 'Under 1 min', morning: 20, evening: 20 },
   { label: '1–1:30', morning: 70, evening: 70 },
   { label: '1:30–2 min', morning: 100, evening: 100 },
   { label: '2+ min (goal)', morning: 130, evening: 130 },
 ];
 
-export default function CalendarScreen() {
+const CalendarScreen = () => {
   const today = useMemo(() => new Date(), []);
   const [view, setView] = useState(() => ({
     year: today.getFullYear(),
@@ -48,7 +48,7 @@ export default function CalendarScreen() {
         contentContainerClassName="px-5 pt-4 pb-32"
       >
         <ThemedText type="title">Calendar</ThemedText>
-        <ThemedText className="mt-1 opacity-70">
+        <ThemedText className="mt-1 text-on-surface-muted dark:text-on-surface-muted-dark">
           Left half = morning, right half = evening.
         </ThemedText>
 
@@ -80,4 +80,6 @@ export default function CalendarScreen() {
       </ScrollView>
     </SafeAreaView>
   );
-}
+};
+
+export default CalendarScreen;
