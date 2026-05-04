@@ -4,17 +4,23 @@
 #include <freertos/semphr.h>
 #include "config.h"
 
-// Pulling in Mocks for initial development
-#include "test/mocks/mock_button.h"
-#include "test/mocks/mock_led.h"
-#include "test/mocks/mock_mic.h"
-#include "test/mocks/mock_load_cell.h"
+// Drivers
+#include "drivers/button.h"
+#include "drivers/led.h"
+#include "drivers/mic.h"
+#include "drivers/load_cell.h"
+
+// App Data
 #include "app/state_machine.h"
 #include "app/feedback_task.h"
 #include "app/acoustic_task.h"
 #include "app/sync_task.h"
 #include "app/session_log.h"
 #include "app/logger.h"
+#include "app/settings.h"
+#include "app/session_storage.h"
+#include "app/ble_task.h"
+#include "app/button_task.h"
 
 IButton* userButton;
 ILed* statusLed;
@@ -25,13 +31,19 @@ volatile BrushState currentState = HOME;
 SemaphoreHandle_t serialMutex = NULL;
 SessionLog currentSession = {0, 0, 0, 0, false};
 
+// Globals defined in headers
+SettingsManager settingsManager;
+SessionStorage sessionStorage;
+BLETask bleTask;
+bool isBleConnected = false;
+
 StateMachine* stateMachine;
 FeedbackTask* feedbackTask;
 AcousticTask* acousticTask;
 SyncTask* syncTask;
+ButtonTask* buttonTask;
 
 // --- Task wrappers ---
-
 void stateTaskFn(void* param) {
     while (true) {
         stateMachine->update();
@@ -56,7 +68,9 @@ void feedbackTaskFn(void* param) {
 void syncTaskFn(void* param) {
     while (true) {
         syncTask->update();
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        buttonTask->update();
+        bleTask.update();
+        vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
 
@@ -65,39 +79,38 @@ void setup() {
     delay(1000);
 
     serialMutex = xSemaphoreCreateMutex();
+    safeLog(" --- Gramm System --- ");
 
-    safeLog(" --- Gramm System [MOCK MODE] --- ");
+    settingsManager.init();
+    sessionStorage.init();
+    bleTask.init();
 
-    // Initialize Mocks
-    userButton = new MockButton();
+    userButton = new Button(BUTTON_PIN);
     userButton->init();
 
-    statusLed = new MockLed(LED_PIN);
+    statusLed = new Led(LED_PIN);
     statusLed->init();
 
-    recorder = new MockMic();
+    recorder = new Mic();
     recorder->init();
 
-    scale = new MockLoadCell();
+    scale = new LoadCell(HX711_DT_PIN, HX711_SCK_PIN);
     scale->init();
 
-    // Initialize app-layer objects
     stateMachine = new StateMachine(scale);
     feedbackTask = new FeedbackTask(statusLed);
     acousticTask = new AcousticTask(recorder);
     syncTask = new SyncTask();
+    buttonTask = new ButtonTask(userButton);
 
-    safeLog("Mock system setup complete. Starting RTOS tasks.");
+    safeLog("System setup complete. Starting RTOS tasks.");
 
-    // Spawn FreeRTOS tasks. Priority: higher number = higher priority.
-    // Acoustic (3) > State (2) > Feedback (1) = Sync (1)
     xTaskCreate(acousticTaskFn, "Acoustic", 4096, NULL, 3, NULL);
     xTaskCreate(stateTaskFn,    "State",    4096, NULL, 2, NULL);
     xTaskCreate(feedbackTaskFn, "Feedback", 4096, NULL, 1, NULL);
-    xTaskCreate(syncTaskFn,     "Sync",     4096, NULL, 1, NULL);
+    xTaskCreate(syncTaskFn,     "SyncBtn",  4096, NULL, 1, NULL);
 }
 
 void loop() {
-    // All work happens in FreeRTOS tasks. loop() yields forever.
     vTaskDelay(portMAX_DELAY);
 }

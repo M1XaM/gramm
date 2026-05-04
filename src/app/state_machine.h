@@ -6,6 +6,7 @@
 #include "../config.h"
 #include "logger.h"
 #include "session_log.h"
+#include "settings.h"
 
 enum BrushState {
     HOME,
@@ -27,10 +28,12 @@ public:
 
     void update() {
         float weight = loadCell->getWeight();
+        float liftThreshold = settingsManager.getLiftThreshold();
+        float homeThreshold = settingsManager.getHomeThreshold();
 
         switch (currentState) {
             case HOME:
-                if (weight < LIFT_THRESHOLD_GRAMS) {
+                if (settingsManager.isCalibrated() && weight < liftThreshold) {
                     resetSessionLog();
                     currentSession.startTimeMs = millis();
                     currentState = LIFTED;
@@ -39,7 +42,7 @@ public:
                 break;
 
             case LIFTED:
-                if (weight >= LIFT_THRESHOLD_GRAMS) {
+                if (weight >= homeThreshold) {
                     currentSession.endTimeMs = millis();
                     currentSession.durationMs =
                         currentSession.endTimeMs - currentSession.startTimeMs;

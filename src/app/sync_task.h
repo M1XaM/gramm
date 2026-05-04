@@ -5,6 +5,8 @@
 #include "state_machine.h"
 #include "session_log.h"
 #include "logger.h"
+#include "session_storage.h"
+#include "ble_task.h"
 
 class SyncTask {
 public:
@@ -13,10 +15,17 @@ public:
     void update() {
         // Wait until the brush is back at HOME and there's a finalized session
         if (currentState == HOME && currentSession.ready) {
-            safeLogf("[SYNC] Uploading session: duration=%lums, brushing=%us (stub)",
+            safeLogf("[SYNC] Session done: duration=%lums, brushing=%us",
                      currentSession.durationMs, currentSession.brushingSeconds);
-            // TODO: BLE init / connect
-            // TODO: serialize SessionLog and push over BLE to phone
+            
+            // Save to internal storage
+            sessionStorage.addSession(currentSession.durationMs / 1000, currentSession.brushingSeconds);
+            
+            // Push over BLE if connected
+            if (isBleConnected) {
+                bleTask.pushSessions();
+            }
+
             currentSession.ready = false;
         }
     }

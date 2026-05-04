@@ -1,6 +1,6 @@
 PIO ?= $(shell command -v pio 2> /dev/null || echo ~/.platformio/penv/bin/pio)
 
-.PHONY: all build-main build-test-button build-test-led build-test-mic build-test-mic-32 build-test-load-cell clean
+.PHONY: all build-main build-test-button build-test-led build-test-mic build-test-mic-32 build-test-load-cell build-test-ble clean
 
 # Default to compiling the main application
 all: build-main
@@ -28,6 +28,9 @@ build-test-mic-32:
 
 build-test-load-cell:
 	$(PIO) run -e esp32dev_test_load_cell -t upload -t monitor
+
+build-test-ble:
+	$(PIO) run -e esp32dev_test_ble -t upload -t monitor
 
 # --- Utilities ---
 clean:
