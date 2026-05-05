@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createDeviceTransport } from '@/lib/transports';
-import type { DeviceMessage, DeviceTransport, Status } from '@/lib/transports';
+import type { DeviceInfo, DeviceMessage, DeviceTransport, Status } from '@/lib/transports';
 
 /**
- * Live device connection. Holds a `DeviceTransport` (mock today, BLE later)
- * and exposes a stable React-friendly API to the Connection screen and
- * Dev Console. Swap implementations in `lib/transports/index.ts`.
+ * Live device connection. Holds a `DeviceTransport` (Web Bluetooth on web,
+ * mock on native today, react-native-ble-plx later) and exposes a stable
+ * React-friendly API to the Connection screen and Dev Console. Swap
+ * implementations in `lib/transports/index.ts`.
  */
 
-export type { DeviceMessage, Status } from '@/lib/transports';
+export type { DeviceInfo, DeviceMessage, Status } from '@/lib/transports';
 
 export type Connection = {
   status: Status;
+  device: DeviceInfo | null;
   lastConnectedAt: Date | null;
   batteryPercent: number | null;
   messages: DeviceMessage[];
@@ -29,6 +31,7 @@ const MAX_MESSAGES = 100;
 export const useConnection = (): ConnectionApi => {
   const [conn, setConn] = useState<Connection>({
     status: 'disconnected',
+    device: null,
     lastConnectedAt: null,
     batteryPercent: null,
     messages: [],
@@ -50,6 +53,9 @@ export const useConnection = (): ConnectionApi => {
           status,
           lastConnectedAt: status === 'connected' ? new Date() : c.lastConnectedAt,
         }));
+      },
+      onDevice: (device) => {
+        setConn((c) => ({ ...c, device }));
       },
       onMessage: (msg) => {
         setConn((c) => {

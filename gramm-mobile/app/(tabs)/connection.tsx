@@ -68,6 +68,24 @@ const ConnectionScreen = () => {
             <ThemedText type="defaultSemiBold">{STATUS_LABEL[conn.status]}</ThemedText>
           </View>
 
+          <View className="mt-4 flex-row items-start justify-between">
+            <ThemedText style={{ color: mutedColor }}>Device</ThemedText>
+            <View className="flex-1 ml-3 items-end">
+              <ThemedText numberOfLines={1}>
+                {conn.device?.name ?? (conn.device ? 'Unnamed device' : '—')}
+              </ThemedText>
+              {conn.device && (
+                <ThemedText
+                  style={{ color: mutedColor, fontFamily: 'monospace' }}
+                  className="text-xs mt-0.5"
+                  numberOfLines={1}
+                >
+                  {conn.device.id}
+                </ThemedText>
+              )}
+            </View>
+          </View>
+
           <View className="mt-4 flex-row items-center justify-between">
             <ThemedText style={{ color: mutedColor }}>Last seen</ThemedText>
             <ThemedText>

@@ -5,10 +5,12 @@
  * firmware is ready.
  */
 
-import type { DeviceMessage, DeviceTransport, TransportHandlers } from './types';
+import type { DeviceInfo, DeviceMessage, DeviceTransport, TransportHandlers } from './types';
 
 const STREAM_INTERVAL_MS = 200;
 const HANDSHAKE_MS = 400;
+
+const MOCK_DEVICE: DeviceInfo = { id: 'mock-gramm-001', name: 'Mock Gramm' };
 
 const simulateMessage = (): DeviceMessage => {
   const ts = Date.now();
@@ -32,6 +34,8 @@ export const createMockTransport = (): DeviceTransport => {
   let handshakeTimer: ReturnType<typeof setTimeout> | null = null;
   let status: 'disconnected' | 'connecting' | 'connected' = 'disconnected';
 
+  let device: DeviceInfo | null = null;
+
   const setStatus = (next: typeof status) => {
     status = next;
     subs.forEach((s) => s.onStatus(next));
@@ -39,6 +43,11 @@ export const createMockTransport = (): DeviceTransport => {
 
   const emit = (msg: DeviceMessage) => {
     subs.forEach((s) => s.onMessage(msg));
+  };
+
+  const emitDevice = (d: DeviceInfo | null) => {
+    device = d;
+    subs.forEach((s) => s.onDevice(d));
   };
 
   const stopStream = () => {
@@ -58,18 +67,21 @@ export const createMockTransport = (): DeviceTransport => {
       setStatus('connecting');
       handshakeTimer = setTimeout(() => {
         handshakeTimer = null;
+        emitDevice(MOCK_DEVICE);
         setStatus('connected');
         interval = setInterval(() => emit(simulateMessage()), STREAM_INTERVAL_MS);
       }, HANDSHAKE_MS);
     },
     disconnect() {
       stopStream();
+      if (device !== null) emitDevice(null);
       if (status !== 'disconnected') setStatus('disconnected');
     },
     subscribe(handlers) {
       subs.add(handlers);
-      // Replay current status so a fresh subscriber gets in sync.
+      // Replay current status + device so a fresh subscriber gets in sync.
       handlers.onStatus(status);
+      handlers.onDevice(device);
       return () => {
         subs.delete(handlers);
       };

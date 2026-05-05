@@ -15,14 +15,21 @@ export type DeviceMessage = {
   value: number | boolean;
 };
 
+export type DeviceInfo = {
+  /** Stable identifier from the transport (BLE device id, mock string, etc.). */
+  id: string;
+  name: string | null;
+};
+
 export type TransportHandlers = {
   onStatus: (s: Status) => void;
   onMessage: (m: DeviceMessage) => void;
+  onDevice: (d: DeviceInfo | null) => void;
 };
 
 export interface DeviceTransport {
   connect(): void;
   disconnect(): void;
-  /** Subscribe to status + message events. Returns an unsubscribe fn. */
+  /** Subscribe to status + message + device events. Returns an unsubscribe fn. */
   subscribe(handlers: TransportHandlers): () => void;
 }
