@@ -1,7 +1,7 @@
 services:
   server:
     build:
-      context: ./server
+      context: ./mobile-app/server
     container_name: gramm-server
     ports:
       - "8000:8000"
@@ -16,8 +16,8 @@ services:
     restart: unless-stopped
 
   mobile:
-    build:
-      context: ./gramm-mobile
+    build:!
+      context: ./mobile-app/gramm-mobile
     container_name: gramm-mobile
     ports:
       - "8081:8081"
