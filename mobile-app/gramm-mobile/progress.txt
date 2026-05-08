@@ -1,0 +1,131 @@
+Gramm Mobile — Ralph Loop Progress
+===================================
+
+Tasks are executed one per run. Check off with [x] when done and append a dated note in the log below.
+
+Roadmap
+-------
+[x] 1. Install and configure NativeWind (tailwindcss for React Native) foundation
+[x] 2. Reset Expo starter — replace (tabs) with Connection / Calendar / Stats screens, remove sample components
+[x] 3. Add a Material-UI-styled component layer on top of NativeWind + base theme tokens (colors, spacing, radii, typography)
+[x] 4. Build Calendar screen skeleton + DayCircle component (split morning/evening halves, duration-based fill color)
+[x] 5. Populate Calendar with mock brushing data + month navigation
+[x] 6. Build Connection screen (device status row, last-connected timestamp, battery indicator)
+[x] 7. Add dev modal on Connection screen: live JSON stream + history
+[x] 8. Build Stats screen (avg brushing time, max streak, max miss streak, recommendations) + liquid-glass tab bar
+[x] 9a. /server FastAPI + SQLite skeleton with TDD: /health, POST /brushing/sessions (upsert), GET /brushing/sessions, GET /brushing/daily
+[x] 9b. Replace mobile useConnectionMock with a real transport — HTTP calls for history + WebSocket live stream — wired against /server
+
+Log
+---
+2026-04-21 — Task 1: Installed nativewind + tailwindcss@^3.4.17. Added tailwind.config.js, global.css,
+  babel.config.js, metro.config.js, nativewind-env.d.ts. Imported global.css in app/_layout.tsx so the
+  stylesheet is bundled. `npx tsc --noEmit` passes. className="..." will now work on RN primitives for
+  subsequent tasks. No UI changes yet — starter screens untouched.
+
+2026-04-21 — Task 2: Reset Expo starter. Deleted modal.tsx, (tabs)/index.tsx, (tabs)/explore.tsx, and
+  unused components (hello-wave, parallax-scroll-view, external-link, collapsible). Created three new
+  placeholder tab screens: app/(tabs)/connection.tsx, calendar.tsx, stats.tsx — each wrapped in
+  SafeAreaView and using NativeWind className. Updated (tabs)/_layout.tsx to wire the three tabs with
+  Material icons (bluetooth, calendar-today, bar-chart) and set initialRouteName to 'calendar' so the
+  main section opens first. Dropped modal screen from root Stack and wrapped root in SafeAreaProvider
+  for the safe-area hooks. Updated icon-symbol MAPPING with the three new SF-Symbol → Material-Icon
+  entries. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 3: Added Material Design 3 theme tokens to tailwind.config.js (primary, surface,
+  surface-container, on-surface, outline, background, brush-* duration buckets for DayCircle) with
+  -dark suffix variants paired to `dark:` class prefixes. Mirrored the same palette in
+  constants/theme.ts so useThemeColor and tailwind classes stay in sync. Added MD3-flavored rounded
+  scale (md3-sm/md/lg/xl). Created primitives in components/ui/: surface.tsx (bg + optional shadow
+  + optional container tone), card.tsx (elevated Surface with default padding), button.tsx
+  (filled / tonal / text variants with Pressable). Applied them lightly in all three tab screens
+  (Card on each, plus a Connect button on Connection) so the theme + className pipeline is proven
+  end-to-end. `npx tsc --noEmit` passes. Follow-up: ThemedText's `link` type still has a hardcoded
+  old-tint color — unused today, fix when a link appears.
+
+2026-04-21 — Task 4: Added components/day-circle.tsx. Exposes `bucketFor(seconds)` helper mapping
+  brushing duration to one of five buckets (none/short/ok/good/great) at the 30/60/90/120-second
+  ADA-aligned thresholds. `DayCircle` renders a round View clipped to size/2, with two
+  absolutely-positioned halves — left = morning, right = evening — each tinted by its bucket via the
+  brush-* tokens. Optional day-number label centers on top. Updated (tabs)/calendar.tsx to render a
+  preview row of seven DayCircles spanning the bucket range plus a legend card mapping each color
+  pair to a human-readable description. Full month grid + month navigation still deferred to task 5.
+  `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 5: Added lib/mock-brushing.ts with `brushingForMonth(year, month, today)` —
+  deterministic per-day seconds generator keyed by (year, month, day, slot) via a small hash so the
+  UI looks varied but stable across renders. Future days return undefined for both slots so the
+  calendar doesn't show fake history. Created components/month-view.tsx: chevron-left / chevron-right
+  navigation around a "Month YYYY" title, S M T W T F S weekday header, and a 7-column grid of
+  DayCircles padded with blank leading cells based on the 1st-of-month weekday. Added chevron.left
+  to the icon-symbol MAPPING. Rewrote (tabs)/calendar.tsx: state holds {year, month}, starts on
+  today, prev/next handlers handle month-boundary rollover. Legend card updated with clearer
+  duration labels. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 6: Built out (tabs)/connection.tsx. Introduces a mock Connection state
+  (disconnected / connecting / connected + lastConnectedAt + batteryPercent) with a Connect button
+  that simulates a ~1.2s handshake — replaced by real BLE/WebSocket in task 9. Renders a status
+  row with a colored dot (gray/amber/green), a "Last seen" row using the new formatRelative helper
+  (Just now / Xm ago / Xh ago / locale date) kept fresh via a 30s re-tick interval, and a battery
+  row with the MaterialIcons/SFSymbols battery icon + percentage. Connect/Disconnect button swaps
+  between filled and tonal variants. Added battery.100 / battery.25 / questionmark.circle to the
+  icon-symbol MAPPING and lib/time.ts for the relative formatter. `npx tsc --noEmit` passes.
+  Dev-modal deferred to task 7.
+
+2026-04-21 — Task 7: Hoisted connection state into hooks/use-connection-mock.ts (Status,
+  DeviceMessage, Connection, ConnectionApi exported; 100-message rolling buffer; battery% updates
+  when a battery message arrives). While connected, an 800ms interval rolls messages across four
+  types — battery / loadcell / button / mic — until disconnect. Added a "Dev" text button on the
+  Connection header that opens components/dev-console.tsx: a full-screen RN Modal (page-sheet
+  presentation) with a red LIVE badge when streaming, a counter + Clear button, and a scrollable
+  list of messages (latest first, monospace timestamp + JSON.stringify payload) on the
+  surface-container tone. Connection screen now reads from the hook so messages and battery% stay
+  consistent between the status card and the console. `npx tsc --noEmit` passes.
+
+2026-04-21 — Task 8: Built Stats screen and reskinned the tab bar as liquid glass.
+  lib/brushing-stats.ts exposes computeStats(days) → { avgSeconds, maxBrushStreak, maxMissStreak,
+  totalSessions, recommendations[] } plus formatDuration(seconds) → "m:ss". Rules-based
+  recommendations fire for too-short averages, missed-day streaks ≥3, brushing streaks ≥7, and
+  no-data fallback. stats.tsx pulls the last ~60 days (previous + current month) from
+  brushingForMonth, renders three cards (avg time, max streak, longest miss) and a
+  Recommendations list. Installed expo-blur and added components/ui/tab-bar-background.tsx — a
+  BlurView (systemUltraThinMaterial on iOS, dark/light on Android) plus a 55%-alpha overlay and a
+  hairline top border. (tabs)/_layout.tsx now uses tabBarBackground + an absolute-positioned
+  transparent tabBarStyle so screen content scrolls behind the glass. Added pb-32 to each screen
+  so the last content row isn't permanently hidden under the bar. `npx tsc --noEmit` passes.
+
+2026-04-26 — Task 9b: Wired the mobile client to /server. Server: added
+  app/routes/device_stream.py with WebSocket endpoint /device/stream — sends a
+  hello frame on accept, then loops a simulator (battery / loadcell / button /
+  mic, 0.2s cadence) until the client disconnects. STREAM_INTERVAL_S is module-
+  level so tests/conftest.py monkeypatches it to 0; new tests/test_device_stream.py
+  verifies hello + message shape + battery bounds. Registered the router in
+  app/main.py. README updated. Mobile: added lib/api.ts (fetch wrapper, base
+  URL from EXPO_PUBLIC_API_URL with localhost:8000 default; getDaily / getSessions /
+  postSession / getHealth + toIsoDate helper, WS_BASE_URL derived by swapping
+  http→ws). Replaced hooks/use-connection-mock.ts with hooks/use-connection.ts
+  (same public ConnectionApi shape, but backed by `new WebSocket(...)/device/stream`)
+  — onopen flips status to connected and stamps lastConnectedAt, onmessage
+  parses JSON (drops the hello frame, validates type ∈ {battery,loadcell,button,
+  mic}, updates batteryPercent on battery messages), onerror/onclose flip back
+  to disconnected and tear the socket down; cleanup on unmount. Added
+  hooks/use-brushing-history.ts: useBrushingMonth(year, month, today) and
+  useBrushingRange(start, end) call /brushing/daily, merge results over
+  brushingForMonth so the UI keeps working when the server is unreachable or
+  the table is empty. calendar.tsx + stats.tsx now consume the history hooks
+  instead of importing brushingForMonth directly. connection.tsx + dev-console.tsx
+  import from use-connection. `npx tsc --noEmit` and `npx expo lint` both clean;
+  server pytest 11/11 (3 new for /device/stream).
+
+2026-04-21 — Task 9a: Stood up /server (sibling directory, untracked before). Python 3.12 + FastAPI
+  + SQLite per server/SPECS.md. TDD: wrote pytest cases first (tests/test_health.py,
+  tests/test_brushing.py) covering GET /health, POST /brushing/sessions (create + upsert + validation
+  of unknown slot / negative seconds), GET /brushing/sessions filtered by from/to, and GET
+  /brushing/daily aggregating morning/evening per date with inverted-range rejection. Then
+  implemented: app/db.py (thin sqlite3 wrapper with init_schema + transaction ctx), app/schemas.py
+  (SessionIn/Out, DailyOut, HealthOut; Slot literal matches mobile's BrushingDay contract),
+  app/routes/brushing.py, app/main.py (create_app factory so tests can swap the DB via
+  dependency_overrides). tests/conftest.py fixture builds an in-memory SQLite per test. All 8 tests
+  pass (`./.venv/Scripts/python.exe -m pytest` → 8 passed in 0.15s). Split task 9 into 9a (this) and
+  9b (wire the mobile client to the server — HTTP for history + WebSocket for live stream —
+  replacing useConnectionMock).

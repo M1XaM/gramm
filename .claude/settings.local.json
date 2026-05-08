@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(update-config)",
+      "Bash(C:/Users/snowc/.claude/plugins/cache/claude-plugins-official/ralph-loop/1.0.0/scripts/setup-ralph-loop.sh*)",
+      "Bash(./.venv/Scripts/python.exe -m pytest -q)",
+      "Bash(./.venv/Scripts/python.exe -m pytest -v)",
+      "Bash(npx tsc *)",
+      "Bash(echo \"EXIT $?\")",
+      "Bash(npx expo *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(dir \"E:\\\\pbl GRAMM\\\\gramm\\\\gramm-mobile\\\\app\\\\\\(tabs\\)\")"
+    ]
+  }
+}
