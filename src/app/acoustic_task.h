@@ -13,18 +13,125 @@ class AcousticTask {
 private:
     IMic* mic;
     bool active = false;
-    unsigned long lastPredictionTime = 0;
+    unsigned long lastMicReadTime = 0;
 
-    // mock model output
-    bool runModelInference(int* buffer, size_t length) {
-        // Here we would invoke TFLite
-        // e.g. interpreter->Invoke();
-        // Return dummy positive for demonstration
-        return true; 
+    int consecutiveBrushings = 0;
+    const float BRUSHING_THRESHOLD = 0.6f;
+
+    static const size_t BUFFER_SIZE = 8000; // 500ms at 16kHz
+    static const size_t HOP_SIZE = 8000;    // No overlap for simpler time tracking
+
+    int16_t* audioBuffer; 
+    uint8_t* tensor_arena;  
+
+    size_t bufferIdx = 0;
+
+    tflite::ErrorReporter* error_reporter = nullptr;
+    const tflite::Model* tflite_model = nullptr;
+    tflite::MicroInterpreter* interpreter = nullptr;
+    TfLiteTensor* input = nullptr;
+    TfLiteTensor* output = nullptr;
+
+    // Feature extraction mock (Requires DSP library such as esp-dsp or kiss_fft)
+    // Pipeline must match Python torchaudio exactly:
+    // 1. Normalize: waveform / max(abs)
+    // 2. MFCC: sample_rate=16000, n_mfcc=20, n_fft=512, hop_length=160, n_mels=64, center=False
+    // 3. Compute Deltas
+    // 4. Compute Delta-Deltas
+    // 5. Concatenate [mfcc, delta, delta2] into a 60-feature vector per time frame
+    void extractFeatures(float* inputFeatures, int16_t* rawAudio, size_t length) {
+        (void)inputFeatures;
+        (void)rawAudio;
+        (void)length;
+        // Steps to implement in C/C++:
+        // float float_audio[BUFFER_SIZE];
+        // float max_val = 0;
+        // for(int i=0; i<length; i++) {
+        //     float_audio[i] = rawAudio[i];
+        //     if(abs(float_audio[i]) > max_val) max_val = abs(float_audio[i]);
+        // }
+        // for(int i=0; i<length; i++) float_audio[i] /= (max_val + 1e-8);
+        
+        // ... (STFT, Mel Filterbank, Log, DCT, Deltas calculation)
+    }
+
+    // Model inference
+    float runModelInference(int16_t* rawAudio, size_t length) {
+        if (!interpreter || !input) return 0.0f;
+
+        // 1. Find max abs value for normalization
+        float max_val = 0.0f;
+        for (size_t i = 0; i < length; i++) {
+            float val = abs((float)rawAudio[i]);
+            if (val > max_val) {
+                max_val = val;
+            }
+        }
+
+        // 2. Normalize and Quantize into INT8 TFLite Input Tensor
+        for (size_t i = 0; i < length; i++) {
+            float normalized_val = (float)rawAudio[i] / (max_val + 1e-8f);
+            
+            // Quantize: (real_value / scale) + zero_point
+            int8_t quantized_val = (int8_t)(normalized_val / input->params.scale + input->params.zero_point);
+            input->data.int8[i] = quantized_val;
+        }
+
+        // 3. RUN TFLITE INFERENCE
+        if (interpreter->Invoke() != kTfLiteOk) {
+            safeLog("Invoke failed");
+            return 0.0f;
+        }
+
+        // 4. De-quantize INT8 back to Float
+        float prob_brush = (output->data.int8[1] - output->params.zero_point) * output->params.scale;
+
+        // Return brushing probability value from index 1 
+        return prob_brush;
     }
 
 public:
-    AcousticTask(IMic* mic) : mic(mic) {}
+    AcousticTask(IMic* mic) : mic(mic) {
+        initModel();
+    }
+
+    void initModel() {
+        constexpr int kTensorArenaSize = 90 * 1024; // 90KB to cover the 128KB requested
+        tensor_arena = (uint8_t *)heap_caps_malloc(kTensorArenaSize, MALLOC_CAP_8BIT);
+        if (!tensor_arena) {
+            safeLog("Fatal: Failed to allocate tensor arena!");
+            return;
+        }
+
+        audioBuffer = (int16_t*) heap_caps_malloc(BUFFER_SIZE * sizeof(int16_t), MALLOC_CAP_8BIT);
+        if (!audioBuffer) {
+            safeLog("Fatal: Failed to allocate audio buffer!");
+            return;
+        }
+
+        static tflite::MicroErrorReporter micro_error_reporter;
+        error_reporter = &micro_error_reporter;
+
+        tflite_model = tflite::GetModel(src_model_audio_tflite);
+        if (tflite_model->version() != TFLITE_SCHEMA_VERSION) {
+            safeLog("Model version mismatch!");
+            return;
+        }
+
+        static tflite::AllOpsResolver resolver;
+        static tflite::MicroInterpreter static_interpreter(
+            tflite_model, resolver, tensor_arena, kTensorArenaSize, error_reporter);
+        interpreter = &static_interpreter;
+
+        if (interpreter->AllocateTensors() != kTfLiteOk) {
+            safeLog("AllocateTensors() failed");
+            return;
+        }
+
+        input = interpreter->input(0);
+        output = interpreter->output(0);
+        safeLog("TFLite Model Init Ready.");
+    }
 
     void update() {
         if (currentState != LIFTED) {
@@ -52,12 +159,21 @@ public:
         // 2. Use model.tflite to analyze chunk
         bool isBrushing = runModelInference(chunkBuffer, CHUNK_SIZE);
 
-        // 3. Increase counter over time
-        if (millis() - lastPredictionTime >= 1000) {
-            if (isBrushing) {
-                currentSession.brushingSeconds++;
+            if (probability > BRUSHING_THRESHOLD) {
+                consecutiveBrushings++;
+                // 3. Increase counter over time
+                // Since we read exactly 0.5s chunks, 2 consecutive hits = 1 second.
+                if (consecutiveBrushings >= 2) {
+                    currentSession.brushingSeconds++;
+                    consecutiveBrushings = 0; // Reset after counting
+                    safeLog("[ACOUSTIC] +1s to Session Brushing Time");
+                }
+            } else {
+                consecutiveBrushings = 0;
             }
-            lastPredictionTime = millis();
+
+            // Reset index since we use non-overlapping 0.5s chunks
+            bufferIdx = 0;
         }
     }
 };
