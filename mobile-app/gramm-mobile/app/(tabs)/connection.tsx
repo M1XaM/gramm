@@ -111,7 +111,33 @@ const ConnectionScreen = () => {
 
           <View className="mt-5">
             {conn.status === 'connected' ? (
-              <Button label="Disconnect" variant="tonal" block onPress={conn.disconnect} />
+              <View className="gap-2">
+                <Button
+                  label="Save empty"
+                  variant="filled"
+                  block
+                  onPress={() => conn.saveWeightSlot('empty')}
+                />
+                <Button
+                  label="Save cup"
+                  variant="filled"
+                  block
+                  onPress={() => conn.saveWeightSlot('cup')}
+                />
+                <Button
+                  label="Save cup with toothbrush"
+                  variant="filled"
+                  block
+                  onPress={() => conn.saveWeightSlot('full')}
+                />
+                <Button
+                  label="Reset all weights"
+                  variant="tonal"
+                  block
+                  onPress={conn.resetAllWeights}
+                />
+                <Button label="Disconnect" variant="tonal" block onPress={conn.disconnect} />
+              </View>
             ) : (
               <Button
                 label={conn.status === 'connecting' ? 'Connecting…' : 'Connect'}

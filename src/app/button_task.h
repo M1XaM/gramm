@@ -22,9 +22,11 @@ public:
             // Just pressed
             isPressed = true;
             pressStartTime = millis();
+            bleTask.notifyButton(true);
         } else if (!currentlyPressed && isPressed) {
             // Released
             isPressed = false;
+            bleTask.notifyButton(false);
         }
 
         if (isPressed && !bleTask.isDiscovering()) {

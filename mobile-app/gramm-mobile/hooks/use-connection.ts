@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createDeviceTransport } from '@/lib/transports';
-import type { DeviceInfo, DeviceMessage, DeviceTransport, Status } from '@/lib/transports';
+import type {
+  DeviceInfo,
+  DeviceMessage,
+  DeviceTransport,
+  Status,
+  WeightSlot,
+} from '@/lib/transports';
 
 /**
  * Live device connection. Holds a `DeviceTransport` (Web Bluetooth on web,
@@ -10,7 +16,7 @@ import type { DeviceInfo, DeviceMessage, DeviceTransport, Status } from '@/lib/t
  * implementations in `lib/transports/index.ts`.
  */
 
-export type { DeviceInfo, DeviceMessage, Status } from '@/lib/transports';
+export type { DeviceInfo, DeviceMessage, Status, WeightSlot } from '@/lib/transports';
 
 export type Connection = {
   status: Status;
@@ -24,6 +30,8 @@ export type ConnectionApi = Connection & {
   connect: () => void;
   disconnect: () => void;
   clearMessages: () => void;
+  resetAllWeights: () => void;
+  saveWeightSlot: (slot: WeightSlot) => void;
 };
 
 const MAX_MESSAGES = 100;
@@ -48,6 +56,7 @@ export const useConnection = (): ConnectionApi => {
 
     const unsubscribe = transport.subscribe({
       onStatus: (status) => {
+        console.log('[useConnection] status:', status);
         setConn((c) => ({
           ...c,
           status,
@@ -55,9 +64,11 @@ export const useConnection = (): ConnectionApi => {
         }));
       },
       onDevice: (device) => {
+        console.log('[useConnection] device:', device);
         setConn((c) => ({ ...c, device }));
       },
       onMessage: (msg) => {
+        console.log('[useConnection] message:', msg);
         setConn((c) => {
           const next = [msg, ...c.messages].slice(0, MAX_MESSAGES);
           const nextBattery =
@@ -87,5 +98,22 @@ export const useConnection = (): ConnectionApi => {
     setConn((c) => ({ ...c, messages: [] }));
   }, []);
 
-  return { ...conn, connect, disconnect, clearMessages };
+  const resetAllWeights = useCallback(() => {
+    console.log('[useConnection] resetAllWeights');
+    transportRef.current?.resetAllWeights();
+  }, []);
+
+  const saveWeightSlot = useCallback((slot: WeightSlot) => {
+    console.log('[useConnection] saveWeightSlot:', slot);
+    transportRef.current?.saveWeightSlot(slot);
+  }, []);
+
+  return {
+    ...conn,
+    connect,
+    disconnect,
+    clearMessages,
+    resetAllWeights,
+    saveWeightSlot,
+  };
 };

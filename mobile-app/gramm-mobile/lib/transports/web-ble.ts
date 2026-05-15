@@ -17,12 +17,55 @@
  * with the service UUID so the picker only lists Gramm devices.
  */
 
-import type { DeviceInfo, DeviceTransport, Status, TransportHandlers } from './types';
+import type {
+  DeviceInfo,
+  DeviceMessage,
+  DeviceTransport,
+  Status,
+  TransportHandlers,
+  WeightSlot,
+} from './types';
+
+// Gramm BLE protocol (see docs/BLE_PROTOCOL.md).
+const GRAMM_SERVICE_UUID = '12345678-1234-1234-1234-123456789012';
+const WEIGHTS_CHAR_UUID = '12345678-1234-1234-1234-123456789013';
+const LOADCELL_CHAR_UUID = '12345678-1234-1234-1234-123456789016';
+const BUTTON_CHAR_UUID = '12345678-1234-1234-1234-123456789017';
+const MIC_CHAR_UUID = '12345678-1234-1234-1234-123456789018';
+const SLOT_INDEX: Record<WeightSlot, number> = { empty: 0, cup: 1, full: 2 };
 
 // Minimal local Web Bluetooth typings — enough for what we touch here. The
 // full surface lives in `@types/web-bluetooth`; we keep these inline so the
 // file is self-contained and we don't add a dep just for one transport.
-type GattServer = { connected: boolean; disconnect: () => void };
+type BtCharacteristicEventTarget = {
+  value?: DataView;
+};
+type BtCharacteristicEvent = { target: BtCharacteristicEventTarget };
+type BtCharacteristicListener = (event: BtCharacteristicEvent) => void;
+type BtCharacteristic = {
+  uuid: string;
+  readValue: () => Promise<DataView>;
+  writeValue: (value: BufferSource) => Promise<void>;
+  startNotifications: () => Promise<BtCharacteristic>;
+  stopNotifications: () => Promise<BtCharacteristic>;
+  addEventListener: (
+    type: 'characteristicvaluechanged',
+    listener: BtCharacteristicListener,
+  ) => void;
+  removeEventListener: (
+    type: 'characteristicvaluechanged',
+    listener: BtCharacteristicListener,
+  ) => void;
+};
+type BtService = {
+  getCharacteristic: (uuid: string) => Promise<BtCharacteristic>;
+  getCharacteristics: () => Promise<BtCharacteristic[]>;
+};
+type GattServer = {
+  connected: boolean;
+  disconnect: () => void;
+  getPrimaryService: (uuid: string) => Promise<BtService>;
+};
 type BtDevice = {
   id: string;
   name?: string;
@@ -51,7 +94,9 @@ export const createWebBleTransport = (): DeviceTransport => {
   let status: Status = 'disconnected';
   let device: BtDevice | null = null;
   let server: GattServer | null = null;
+  let weightsChar: BtCharacteristic | null = null;
   let onGattDisconnected: (() => void) | null = null;
+  let notifySubs: { char: BtCharacteristic; listener: BtCharacteristicListener }[] = [];
 
   const setStatus = (next: Status) => {
     status = next;
@@ -62,10 +107,25 @@ export const createWebBleTransport = (): DeviceTransport => {
     subs.forEach((h) => h.onDevice(d));
   };
 
+  const emitMessage = (msg: DeviceMessage) => {
+    subs.forEach((h) => h.onMessage(msg));
+  };
+
   const currentDeviceInfo = (): DeviceInfo | null =>
     device ? { id: device.id, name: device.name ?? null } : null;
 
   const teardown = () => {
+    for (const { char, listener } of notifySubs) {
+      try {
+        char.removeEventListener('characteristicvaluechanged', listener);
+      } catch {
+        // Ignore — characteristic may already be gone.
+      }
+      // Best-effort stop; device may already be disconnected.
+      void char.stopNotifications().catch(() => {});
+    }
+    notifySubs = [];
+
     if (device && onGattDisconnected) {
       device.removeEventListener('gattserverdisconnected', onGattDisconnected);
     }
@@ -77,6 +137,31 @@ export const createWebBleTransport = (): DeviceTransport => {
     }
     server = null;
     device = null;
+    weightsChar = null;
+  };
+
+  const subscribeNotify = async (
+    service: BtService,
+    uuid: string,
+    parse: (view: DataView) => DeviceMessage['value'] | undefined,
+    type: DeviceMessage['type'],
+  ) => {
+    try {
+      const char = await service.getCharacteristic(uuid);
+      const listener: BtCharacteristicListener = (event) => {
+        const view = event.target.value;
+        if (!view) return;
+        const value = parse(view);
+        if (value === undefined) return;
+        emitMessage({ ts: Date.now(), type, value });
+      };
+      char.addEventListener('characteristicvaluechanged', listener);
+      await char.startNotifications();
+      notifySubs.push({ char, listener });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`[web-ble] notify subscribe failed for ${type} (${uuid}):`, message);
+    }
   };
 
   const doConnect = async () => {
@@ -90,7 +175,10 @@ export const createWebBleTransport = (): DeviceTransport => {
     }
 
     try {
-      const dev = await bt.requestDevice({ acceptAllDevices: true, optionalServices: [] });
+      const dev = await bt.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [GRAMM_SERVICE_UUID],
+      });
       device = dev;
       emitDevice(currentDeviceInfo());
 
@@ -108,6 +196,52 @@ export const createWebBleTransport = (): DeviceTransport => {
         return;
       }
       server = await dev.gatt.connect();
+
+      // Try to resolve the Weights characteristic. If the picked device
+      // isn't a Gramm, this throws — we still report `connected` so the UI
+      // works; `resetWeight` will warn when invoked.
+      try {
+        const service = await server.getPrimaryService(GRAMM_SERVICE_UUID);
+
+        // Diagnostic: dump every characteristic the browser thinks the
+        // service exposes. If …019 is missing here, either the firmware
+        // wasn't re-flashed or Chrome is serving a stale GATT cache.
+        try {
+          const allChars = await service.getCharacteristics();
+          console.log(
+            '[web-ble] Gramm service characteristics seen by browser:',
+            allChars.map((c) => c.uuid),
+          );
+        } catch (err) {
+          console.warn('[web-ble] getCharacteristics() failed:', err);
+        }
+
+        weightsChar = await service.getCharacteristic(WEIGHTS_CHAR_UUID);
+
+        await subscribeNotify(
+          service,
+          LOADCELL_CHAR_UUID,
+          (view) => (view.byteLength >= 4 ? view.getFloat32(0, true) : undefined),
+          'loadcell',
+        );
+        await subscribeNotify(
+          service,
+          BUTTON_CHAR_UUID,
+          (view) => (view.byteLength >= 1 ? view.getUint8(0) !== 0 : undefined),
+          'button',
+        );
+        await subscribeNotify(
+          service,
+          MIC_CHAR_UUID,
+          (view) => (view.byteLength >= 1 ? view.getUint8(0) : undefined),
+          'mic',
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('[web-ble] Gramm Weights characteristic unavailable:', message);
+        weightsChar = null;
+      }
+
       setStatus('connected');
     } catch (err) {
       // User cancelled the picker, or the OS rejected the pairing. Fall
@@ -142,5 +276,47 @@ export const createWebBleTransport = (): DeviceTransport => {
         subs.delete(handlers);
       };
     },
+    resetAllWeights() {
+      void doResetAll();
+    },
+    saveWeightSlot(slot: WeightSlot) {
+      void doSaveWeightSlot(slot);
+    },
   };
+
+  async function doResetAll() {
+    if (!weightsChar) {
+      console.warn('[web-ble] resetAllWeights: weights characteristic unavailable');
+      return;
+    }
+    try {
+      // Single write of 12 zero bytes — three little-endian float32s, all 0.
+      const buf = new ArrayBuffer(12);
+      await weightsChar.writeValue(buf);
+      console.log('[web-ble] resetAllWeights wrote 12 zero bytes');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn('[web-ble] resetAllWeights failed:', message);
+    }
+  }
+
+  async function doSaveWeightSlot(slot: WeightSlot) {
+    // Save commands ride on the Weights characteristic to avoid the ESP32
+    // BLE attribute-handle limit that was silently dropping a dedicated
+    // SaveSlot char. Firmware discriminates by payload length: a 1-byte
+    // write means "Save slot N" (0=empty, 1=cup, 2=cup+toothbrush); a
+    // 12-byte write is a full three-float weights set.
+    if (!weightsChar) {
+      console.warn('[web-ble] saveWeightSlot: weights characteristic unavailable');
+      return;
+    }
+    try {
+      const buf = new Uint8Array([SLOT_INDEX[slot]]);
+      await weightsChar.writeValue(buf);
+      console.log('[web-ble] saveWeightSlot wrote', slot, '(byte', SLOT_INDEX[slot], ')');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn('[web-ble] saveWeightSlot failed:', message);
+    }
+  }
 };

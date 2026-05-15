@@ -9,6 +9,13 @@
 // TFLite micro headers mock / assumed
 #include "session_log.h"
 
+#include <TensorFlowLite_ESP32.h>
+#include "tensorflow/lite/micro/all_ops_resolver.h"
+#include "tensorflow/lite/micro/micro_error_reporter.h"
+#include "tensorflow/lite/micro/micro_interpreter.h"
+#include "tensorflow/lite/schema/schema_generated.h"
+#include "../model/model_data.h"
+
 class AcousticTask {
 private:
     IMic* mic;
@@ -138,6 +145,8 @@ public:
             if (active) {
                 safeLog("[ACOUSTIC] Stopping analysis");
                 active = false;
+                consecutiveBrushings = 0;
+                bufferIdx = 0;
             }
             return;
         }
@@ -145,19 +154,22 @@ public:
         if (!active) {
             safeLog("[ACOUSTIC] Starting analysis");
             active = true;
-            lastPredictionTime = millis();
+            bufferIdx = 0;
+            lastMicReadTime = millis();
         }
 
         // 1. Read audio chunks
-        // This is a minimal mock for reading chunk and predicting
-        const size_t CHUNK_SIZE = 1024;
-        int chunkBuffer[CHUNK_SIZE];
-        for (size_t i = 0; i < CHUNK_SIZE; i++) {
-            chunkBuffer[i] = mic->readSample();
+        // This will block until the buffer is filled, depending on the mic's readSample implementation
+        while (bufferIdx < BUFFER_SIZE) {
+            audioBuffer[bufferIdx++] = static_cast<int16_t>(mic->readSample());
         }
 
         // 2. Use model.tflite to analyze chunk
-        bool isBrushing = runModelInference(chunkBuffer, CHUNK_SIZE);
+        if (bufferIdx >= BUFFER_SIZE) {
+            float probability = runModelInference(audioBuffer, BUFFER_SIZE);
+
+            float clamped = probability < 0.0f ? 0.0f : (probability > 1.0f ? 1.0f : probability);
+            bleTask.notifyMic((uint8_t)(clamped * 100.0f));
 
             if (probability > BRUSHING_THRESHOLD) {
                 consecutiveBrushings++;

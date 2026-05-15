@@ -19,10 +19,13 @@ private:
 public:
     void init() {
         preferences.begin("gramm", false);
-        currentSettings.weightEmpty = preferences.getFloat("w_empty", 0.0f);
-        currentSettings.weightCup = preferences.getFloat("w_cup", 0.0f);
-        currentSettings.weightFull = preferences.getFloat("w_full", 0.0f);
-        currentSettings.isCalibrated = preferences.getBool("calibrated", false);
+        // Start every boot with all weight slots at 0. Any values previously
+        // persisted to NVS are intentionally ignored — the client must re-save
+        // calibration each session via the Save Slot characteristic.
+        currentSettings.weightEmpty = 0.0f;
+        currentSettings.weightCup = 0.0f;
+        currentSettings.weightFull = 0.0f;
+        currentSettings.isCalibrated = false;
     }
 
     AppSettings getSettings() {

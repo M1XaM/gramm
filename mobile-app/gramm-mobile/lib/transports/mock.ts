@@ -5,7 +5,13 @@
  * firmware is ready.
  */
 
-import type { DeviceInfo, DeviceMessage, DeviceTransport, TransportHandlers } from './types';
+import type {
+  DeviceInfo,
+  DeviceMessage,
+  DeviceTransport,
+  TransportHandlers,
+  WeightSlot,
+} from './types';
 
 const STREAM_INTERVAL_MS = 200;
 const HANDSHAKE_MS = 400;
@@ -85,6 +91,12 @@ export const createMockTransport = (): DeviceTransport => {
       return () => {
         subs.delete(handlers);
       };
+    },
+    resetAllWeights() {
+      console.log('[mock] resetAllWeights');
+    },
+    saveWeightSlot(slot: WeightSlot) {
+      console.log('[mock] saveWeightSlot:', slot);
     },
   };
 };

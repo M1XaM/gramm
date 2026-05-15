@@ -25,4 +25,5 @@ export type {
   DeviceTransport,
   Status,
   TransportHandlers,
+  WeightSlot,
 } from './types';

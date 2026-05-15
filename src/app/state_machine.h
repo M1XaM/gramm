@@ -7,6 +7,7 @@
 #include "logger.h"
 #include "session_log.h"
 #include "settings.h"
+#include "ble_task.h"
 
 enum BrushState {
     HOME,
@@ -28,6 +29,10 @@ public:
 
     void update() {
         float weight = loadCell->getWeight();
+        // If the mobile client has fired a "Save <slot>" event, capture the
+        // current reading into the appropriate slot before doing anything
+        // else with `weight`.
+        processPendingSaveSlot(weight);
         float liftThreshold = settingsManager.getLiftThreshold();
         float homeThreshold = settingsManager.getHomeThreshold();
 
