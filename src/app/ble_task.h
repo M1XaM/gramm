@@ -5,6 +5,7 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
+#include <esp_gap_ble_api.h>
 #include <BLE2902.h>
 #include "settings.h"
 #include "session_storage.h"
@@ -19,12 +20,13 @@
 #define CHAR_BUTTON_UUID       "12345678-1234-1234-1234-123456789017"
 #define CHAR_MIC_UUID          "12345678-1234-1234-1234-123456789018"
 
-extern bool isBleConnected;
+extern volatile bool isBleConnected;
 class BLETask;
 extern BLETask bleTask;
 
 class BLECallbacks : public BLEServerCallbacks {
     void onConnect(BLEServer* pServer) override;
+    void onConnect(BLEServer* pServer, esp_ble_gatts_cb_param_t* param) override;
     void onDisconnect(BLEServer* pServer) override;
 };
 
@@ -55,7 +57,24 @@ private:
     SemaphoreHandle_t bleMutex = nullptr;
     volatile int8_t pendingSaveSlot = -1; // 0=empty, 1=cup, 2=cup-with-toothbrush, -1=none
     bool discovering = false;
+    bool reconnecting = false;
     unsigned long discoveryStartTime = 0;
+    static const unsigned long DISCOVERY_WINDOW_MS = 20000;
+    static const uint16_t DIRECTED_ADV_INTERVAL = 0x0C80; // 2s in 0.625ms units
+    esp_bd_addr_t lastPeerAddress = {0};
+    esp_ble_addr_type_t lastPeerAddrType = BLE_ADDR_TYPE_PUBLIC;
+    bool hasLastPeer = false;
+
+    static void copyBdAddr(esp_bd_addr_t dest, const esp_bd_addr_t src) {
+        memcpy(dest, src, sizeof(esp_bd_addr_t));
+    }
+
+    static String formatBdAddr(const esp_bd_addr_t addr) {
+        char buf[18];
+        sprintf(buf, "%02X:%02X:%02X:%02X:%02X:%02X",
+                addr[0], addr[1], addr[2], addr[3], addr[4], addr[5]);
+        return String(buf);
+    }
 
 public:
     void init() {
@@ -139,10 +158,6 @@ public:
         pMicChar->addDescriptor(new BLE2902());
 
         pService->start();
-
-        // Be discoverable from boot — the button-hold 'discovery' is now just
-        // a re-arm, not the only way to advertise.
-        startAdvertising();
     }
 
     void notifyLoadcell(float grams) {
@@ -184,7 +199,9 @@ public:
     }
 
     void startAdvertising() {
-        safeLog("[BLE] Starting discovery / advertising");
+        safeLog("[BLE] Starting discovery / advertising (20s window)");
+        stopDirectedAdvertising();
+        reconnecting = false;
         BLEAdvertising *pAdvertising = BLEDevice::getAdvertising();
         
         // 1. Create the Advertisement Data
@@ -215,26 +232,65 @@ public:
 
     void stopAdvertising() {
         safeLog("[BLE] Stopping discovery / advertising");
-        BLEDevice::startAdvertising(); // Just making sure NimBLE/BLEDevice doesn't crash on stop by restarting and cleaning flags.. wait, BLEDevice::stopAdvertising() exists
-        // Wait... the user said "turns off and remains simple non-discovery bluetooth"
-        // This means we stop advertising the name and flags?
-        // Actually, if we just call BLEDevice::stopAdvertising(), it won't be discoverable.
-        BLEDevice::stopAdvertising(); 
+        BLEDevice::stopAdvertising();
         discovering = false;
+    }
+
+    void startDirectedAdvertising() {
+        if (!hasLastPeer) {
+            safeLog("[BLE] Skip directed advertising (no known peer)");
+            return;
+        }
+        if (isBleConnected) return;
+
+        BLEDevice::stopAdvertising();
+
+        esp_ble_adv_params_t params = {};
+        params.adv_int_min = DIRECTED_ADV_INTERVAL;
+        params.adv_int_max = DIRECTED_ADV_INTERVAL;
+        params.adv_type = ADV_TYPE_DIRECT_IND_LOW;
+        params.own_addr_type = BLE_ADDR_TYPE_PUBLIC;
+        params.channel_map = ADV_CHNL_ALL;
+        params.adv_filter_policy = ADV_FILTER_ALLOW_SCAN_ANY_CON_ANY;
+        params.peer_addr_type = lastPeerAddrType;
+        copyBdAddr(params.peer_addr, lastPeerAddress);
+
+        esp_err_t err = esp_ble_gap_start_advertising(&params);
+        if (err != ESP_OK) {
+            safeLogf("[BLE] Directed advertising failed (%d)", err);
+            reconnecting = false;
+            return;
+        }
+        reconnecting = true;
+        safeLogf("[BLE] Directed advertising to %s", formatBdAddr(lastPeerAddress).c_str());
+    }
+
+    void stopDirectedAdvertising() {
+        if (!reconnecting) return;
+        esp_ble_gap_stop_advertising();
+        reconnecting = false;
     }
     
     void update() {
-        // Advertise whenever we're not in an active GATT connection. The ESP32
-        // BLE stack stops advertising on connect; we need to actively restart
-        // after disconnect (handled in onDisconnect) and recover if anything
-        // else flips `discovering` off.
-        if (!isBleConnected && !discovering) {
-            startAdvertising();
+        if (discovering && millis() - discoveryStartTime >= DISCOVERY_WINDOW_MS) {
+            safeLog("[BLE] Discovery timeout (20s) reached");
+            stopAdvertising();
         }
     }
 
     bool isDiscovering() {
         return discovering;
+    }
+
+    bool isReconnecting() {
+        return reconnecting;
+    }
+
+    void rememberPeer(const esp_bd_addr_t addr, esp_ble_addr_type_t addrType) {
+        copyBdAddr(lastPeerAddress, addr);
+        lastPeerAddrType = addrType;
+        hasLastPeer = true;
+        safeLogf("[BLE] Remembered peer %s", formatBdAddr(lastPeerAddress).c_str());
     }
     
     void pushSessions() {
@@ -337,17 +393,22 @@ inline void processPendingSaveSlot(float currentWeight) {
 inline void BLECallbacks::onConnect(BLEServer* pServer) {
     isBleConnected = true;
     safeLog("[BLE] <- Client action: Connect (GATT link established)");
-    if (bleTask.isDiscovering()) {
-        bleTask.stopAdvertising();
+    bleTask.stopAdvertising();
+    bleTask.stopDirectedAdvertising();
+}
+
+inline void BLECallbacks::onConnect(BLEServer* pServer, esp_ble_gatts_cb_param_t* param) {
+    (void)pServer;
+    if (param) {
+        bleTask.rememberPeer(param->connect.remote_bda, param->connect.ble_addr_type);
     }
 }
 
 inline void BLECallbacks::onDisconnect(BLEServer* pServer) {
     isBleConnected = false;
     safeLog("[BLE] <- Client action: Disconnect");
-    // ESP32 BLE stack does not auto-resume advertising. Without this, the
-    // device becomes invisible after the first disconnect.
-    bleTask.startAdvertising();
+    bleTask.stopAdvertising();
+    bleTask.startDirectedAdvertising();
 }
 
 #endif // BLE_TASK_H

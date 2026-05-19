@@ -10,6 +10,7 @@ class ButtonTask {
 private:
     IButton* btn;
     unsigned long pressStartTime = 0;
+    unsigned long lastHoldLog = 0;
     bool isPressed = false;
 
 public:
@@ -19,22 +20,38 @@ public:
         bool currentlyPressed = btn->isPressed();
 
         if (currentlyPressed && !isPressed) {
-            // Just pressed
             isPressed = true;
             pressStartTime = millis();
+            lastHoldLog = millis();
+            safeLog("[BUTTON] Pressed - hold 3s to start BLE discovery");
             bleTask.notifyButton(true);
         } else if (!currentlyPressed && isPressed) {
-            // Released
             isPressed = false;
+            unsigned long held = millis() - pressStartTime;
+            safeLogf("[BUTTON] Released after %lums", held);
             bleTask.notifyButton(false);
         }
 
-        if (isPressed && !bleTask.isDiscovering()) {
-            if (millis() - pressStartTime >= 3000) {
-                safeLog("[BUTTON] 3s Hold Detected -> Starting BLE Discovery");
+        if (isPressed) {
+            unsigned long heldMs = millis() - pressStartTime;
+
+            // Log progress every second while held
+            if (millis() - lastHoldLog >= 1000) {
+                lastHoldLog = millis();
+                if (bleTask.isDiscovering()) {
+                    safeLog("[BUTTON] Held - already discovering, release to stop");
+                } else if (isBleConnected) {
+                    safeLog("[BUTTON] Held - BLE connected, disconnect first");
+                } else {
+                    safeLogf("[BUTTON] Held %lus / 3s", heldMs / 1000);
+                }
+            }
+
+            if (!bleTask.isDiscovering() && !isBleConnected && heldMs >= 3000) {
+                safeLog("[BUTTON] 3s Hold -> Starting BLE Discovery");
                 bleTask.startAdvertising();
-                // Reset press time to not trigger thousands of times
-                pressStartTime = millis();
+                pressStartTime = millis(); // prevent re-trigger while still held
+                lastHoldLog = millis();
             }
         }
     }

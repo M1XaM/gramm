@@ -11,7 +11,7 @@
 
 
 
-- When the toothbrush is lifted, the device is moving to the LIFTED state. The ML model (src/model.tflite) is loaded and starts to record 250-ms time windows one after another and save them (this implies the model must process one chunk of 250 ms in less than 250 ms). While the next record data is being recorded, the current one is being processed to determine if to increase the timer. The device uses a DMA (Direct Memory Access) controller to move the audio data from the MEMS microphone into the 8 kB buffers. On device startup, a chunk of Static Buffer is allocated to the model and both 8 kB buffers for audio data, to avoid fragmentation. This process ends only when the toothbrush is put back on the weight sensor. Then the device moves from LIFTED to FINISHES state, in which data is passed to the mobile app (if available) or saved in device storage (for 7 days, the older ones are deleted).
+- When the toothbrush is lifted, the device is moving to the LIFTED state. The ML model (src/model.tflite) is loaded and starts to record 500 ms consecutive. The device uses a DMA (Direct Memory Access) controller to move the audio data from the MEMS microphone into allocated audio buffers. On device startup, a chunk of Static Buffer is allocated to the model and both audio buffers for audio data, to avoid fragmentation. This process ends only when the toothbrush is put back on the weight sensor. Then the device moves from LIFTED to FINISHES state, in which data is passed to the mobile app (if available) or saved in device storage (for 7 days, the older ones are deleted).
 
 
 

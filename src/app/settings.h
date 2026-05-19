@@ -19,13 +19,22 @@ private:
 public:
     void init() {
         preferences.begin("gramm", false);
-        // Start every boot with all weight slots at 0. Any values previously
-        // persisted to NVS are intentionally ignored — the client must re-save
-        // calibration each session via the Save Slot characteristic.
-        currentSettings.weightEmpty = 0.0f;
-        currentSettings.weightCup = 0.0f;
-        currentSettings.weightFull = 0.0f;
-        currentSettings.isCalibrated = false;
+
+        currentSettings.weightEmpty = preferences.getFloat("w_empty", 0.0f);
+        currentSettings.weightCup   = preferences.getFloat("w_cup",   0.0f);
+        currentSettings.weightFull  = preferences.getFloat("w_full",  0.0f);
+        currentSettings.isCalibrated = (currentSettings.weightEmpty > 1.0f &&
+                                        currentSettings.weightCup   > 1.0f &&
+                                        currentSettings.weightFull  > 1.0f);
+
+        if (currentSettings.isCalibrated) {
+            safeLogf("[SETTINGS] Weights loaded from NVS: E=%.1f C=%.1f F=%.1f",
+                     currentSettings.weightEmpty,
+                     currentSettings.weightCup,
+                     currentSettings.weightFull);
+        } else {
+            safeLog("[SETTINGS] No valid calibration in NVS — waiting for mobile app setup");
+        }
     }
 
     AppSettings getSettings() {
@@ -40,7 +49,8 @@ public:
         currentSettings.weightEmpty = wEmpty;
         currentSettings.weightCup = wCup;
         currentSettings.weightFull = wFull;
-        currentSettings.isCalibrated = true;
+        // All three slots must carry a real reading before state transitions are allowed
+        currentSettings.isCalibrated = (wEmpty > 1.0f && wCup > 1.0f && wFull > 1.0f);
 
         preferences.putFloat("w_empty", wEmpty);
         preferences.putFloat("w_cup", wCup);

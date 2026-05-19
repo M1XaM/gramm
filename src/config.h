@@ -14,6 +14,7 @@
 
 // --- User Input (Button) ---
 #define BUTTON_PIN 23
+#define BUTTON_ACTIVE_LOW 1
 
 // --- Visual Output (LED) ---
 #define LED_PIN 22

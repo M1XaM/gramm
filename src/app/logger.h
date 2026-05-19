@@ -23,4 +23,9 @@ inline void safeLogf(const char* fmt, ...) {
     safeLog(buf);
 }
 
+inline void logMemStats() {
+    safeLogf("[MEM] Heap total: %u B | free: %u B | max block: %u B",
+             ESP.getHeapSize(), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+}
+
 #endif // LOGGER_H

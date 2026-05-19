@@ -1,63 +1,97 @@
+// BLE advertising test.
+//
+// Boots the Gramm BLE service and waits for a 3-second button hold to start
+// the 20-second discovery window (matching the main-app flow). LED gives
+// visual feedback: two fast blips per cycle while discovering, off otherwise.
+// After disconnect, directed advertising to the last peer resumes automatically.
+
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
-#include <BLEDevice.h>
-#include <BLEScan.h>
-#include <BLEAdvertisedDevice.h>
+
+#include "../config.h"
+#include "../drivers/button.h"
+#include "../drivers/led.h"
 #include "../app/logger.h"
 #include "../app/settings.h"
 #include "../app/session_storage.h"
 #include "../app/ble_task.h"
 
 SemaphoreHandle_t serialMutex = NULL;
-
-bool isBleConnected = false;
+volatile bool isBleConnected = false;
 SettingsManager settingsManager;
 SessionStorage sessionStorage;
 BLETask bleTask;
 
-int scanTime = 5; // In seconds
-BLEScan* pBLEScan;
+Button* btn;
+Led* led;
 
-class MyAdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
-    void onResult(BLEAdvertisedDevice advertisedDevice) {
-        // We will collect the devices or let them be counted
+void ledTaskFn(void*) {
+    int state = 0;
+    while (true) {
+        if (bleTask.isDiscovering()) {
+            state = (state + 1) % 9;
+            (state == 0 || state == 2) ? led->turnOn() : led->turnOff();
+            vTaskDelay(pdMS_TO_TICKS(150));
+        } else {
+            led->turnOff();
+            state = 0;
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
     }
-};
+}
 
 void setup() {
     Serial.begin(115200);
     delay(1000);
 
     serialMutex = xSemaphoreCreateMutex();
-    
+    safeLog(" --- Gramm test_ble --- ");
+
     settingsManager.init();
     sessionStorage.init();
     bleTask.init();
+    // Advertising starts only after 3-second button hold (see loop)
 
-    // Setup scanning
-    pBLEScan = BLEDevice::getScan(); 
-    pBLEScan->setAdvertisedDeviceCallbacks(new MyAdvertisedDeviceCallbacks());
-    pBLEScan->setActiveScan(true); 
-    pBLEScan->setInterval(100);
-    pBLEScan->setWindow(99);  
+    btn = new Button(BUTTON_PIN);
+    btn->init();
 
-    bleTask.startAdvertising();
+    led = new Led(LED_PIN);
+    led->init();
+
+    xTaskCreate(ledTaskFn, "LED", 1024, NULL, 1, NULL);
+
+    safeLog("[TEST] Hold button 3s to start BLE discovery.");
 }
 
+static unsigned long btnPressStart = 0;
+static bool btnWasPressed = false;
+static bool bleTriggered = false;
+
 void loop() {
-    if (isBleConnected) {
-        safeLog("[TEST] BLE Device is currently CONNECTED");
-        delay(2000);
-    } else {
-        safeLogf("1. Able to discover (with MAC: %s)", BLEDevice::getAddress().toString().c_str());
-        BLEScanResults foundDevices = pBLEScan->start(scanTime, false);
-        safeLogf("2. Found %d nearby devices: ...", foundDevices.getCount());
-        for (int i = 0; i < foundDevices.getCount(); i++) {
-            safeLogf("   %s", foundDevices.getDevice(i).toString().c_str());
+    bleTask.update(); // handle 20s discovery timeout
+
+    bool pressed = btn->isPressed();
+
+    if (pressed && !btnWasPressed) {
+        btnWasPressed = true;
+        btnPressStart = millis();
+        bleTriggered = false;
+    } else if (!pressed && btnWasPressed) {
+        btnWasPressed = false;
+    } else if (pressed && btnWasPressed && !bleTriggered) {
+        if (!bleTask.isDiscovering() && !isBleConnected &&
+            millis() - btnPressStart >= 3000) {
+            safeLog("[TEST] 3s hold -> starting BLE discovery");
+            bleTask.startAdvertising();
+            bleTriggered = true;
         }
-        safeLog("\n");
-        pBLEScan->clearResults();
-        delay(2000);
     }
+
+    safeLogf("[BLE] connected=%d | discovering=%d | reconnecting=%d",
+             isBleConnected ? 1 : 0,
+             bleTask.isDiscovering() ? 1 : 0,
+             bleTask.isReconnecting() ? 1 : 0);
+
+    delay(1000);
 }

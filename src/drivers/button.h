@@ -16,8 +16,12 @@ public:
     }
 
     bool isPressed() override {
-        // Logic depends on pulled up state: LOW means pressed.
+        // Logic depends on wiring: with INPUT_PULLUP a press reads LOW.
+    #if defined(BUTTON_ACTIVE_LOW) && (BUTTON_ACTIVE_LOW == 0)
+        return digitalRead(pin) == HIGH;
+    #else
         return digitalRead(pin) == LOW;
+    #endif
     }
 };
 
