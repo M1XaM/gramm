@@ -59,12 +59,19 @@ public:
     }
 
     float getLiftThreshold() {
-        // If the weight drops significantly below the full weight (cup + toothbrush)
-        // towards the cup-only weight, it means lifted.
-        // Threshold could be the midpoint between cup and full.
+        // Upper edge of the "lifted" band. Below this (toward the cup-only
+        // weight) the toothbrush has been taken out of the cup. Midpoint
+        // between cup and full gives each weight a tolerant acceptance range.
         return (currentSettings.weightCup + currentSettings.weightFull) / 2.0f;
     }
-    
+
+    float getCupFloorThreshold() {
+        // Lower edge of the "lifted" band. Readings below this mean the cup
+        // itself is gone (empty holder, or a freshly tared sensor at boot) —
+        // which is NOT a toothbrush lift and must never start a session.
+        return (currentSettings.weightEmpty + currentSettings.weightCup) / 2.0f;
+    }
+
     float getHomeThreshold() {
         // A bit of hysteresis for putting it back
         return currentSettings.weightFull > 0 ? currentSettings.weightFull * 0.9f : 45.0f; 

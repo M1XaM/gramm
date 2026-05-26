@@ -34,11 +34,17 @@ public:
         // else with `weight`.
         processPendingSaveSlot(weight);
         float liftThreshold = settingsManager.getLiftThreshold();
+        float cupFloor      = settingsManager.getCupFloorThreshold();
         float homeThreshold = settingsManager.getHomeThreshold();
 
         switch (currentState) {
             case HOME:
-                if (settingsManager.isCalibrated() && weight < liftThreshold) {
+                // A genuine lift = toothbrush removed but the cup still on the
+                // sensor, i.e. the reading sits in the [cupFloor, lift) band.
+                // Readings below cupFloor (empty holder / fresh boot tare) are
+                // ignored so a stale calibration can't auto-start a session.
+                if (settingsManager.isCalibrated() &&
+                    weight >= cupFloor && weight < liftThreshold) {
                     resetSessionLog();
                     currentSession.startTimeMs = millis();
                     currentState = LIFTED;
