@@ -74,15 +74,14 @@ private:
         constexpr size_t kArenaSize = 90 * 1024;
 
         tensor_arena = (uint8_t*)heap_caps_malloc(kArenaSize, MALLOC_CAP_8BIT);
+        logMemAlloc("tensor_arena", kArenaSize, tensor_arena != nullptr);
         if (!tensor_arena) {
-            safeLog("[ACOUSTIC] Fatal: tensor arena alloc failed");
-            logMemStats();
             return false;
         }
 
         audioBuffer = (int16_t*)heap_caps_malloc(BUFFER_SIZE * sizeof(int16_t), MALLOC_CAP_8BIT);
+        logMemAlloc("audio_buffer", BUFFER_SIZE * sizeof(int16_t), audioBuffer != nullptr);
         if (!audioBuffer) {
-            safeLog("[ACOUSTIC] Fatal: audio buffer alloc failed");
             free(tensor_arena); tensor_arena = nullptr;
             return false;
         }
@@ -103,7 +102,7 @@ private:
             tflite_model, resolver, tensor_arena, kArenaSize, error_reporter);
 
         if (interpreter->AllocateTensors() != kTfLiteOk) {
-            safeLog("[ACOUSTIC] AllocateTensors() failed — arena may be too small");
+            logMemAlloc("tensor_arena (AllocateTensors)", kArenaSize, false);
             delete interpreter; interpreter = nullptr;
             free(tensor_arena); tensor_arena = nullptr;
             free(audioBuffer); audioBuffer = nullptr;

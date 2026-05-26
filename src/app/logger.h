@@ -28,4 +28,10 @@ inline void logMemStats() {
              ESP.getHeapSize(), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 }
 
+// Per-component allocation log: [MEM] <name> <N> B requested <allocated|disapproved>
+inline void logMemAlloc(const char* component, size_t bytes, bool ok) {
+    safeLogf("[MEM] %s %u B requested %s",
+             component, (unsigned)bytes, ok ? "allocated" : "disapproved");
+}
+
 #endif // LOGGER_H
