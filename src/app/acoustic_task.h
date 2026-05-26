@@ -24,7 +24,7 @@ private:
     int consecutiveBrushings = 0;
     const float BRUSHING_THRESHOLD = 0.6f;
 
-    static const size_t BUFFER_SIZE = 8000; // 500ms at 16kHz, non-overlapping
+    static const size_t BUFFER_SIZE = 4000; // 250ms at 16kHz, non-overlapping
 
     // All large buffers are nullptr until LIFTED — lazy allocation frees 106 KB
     // of heap in HOME state so BLE advertising has room to operate.
@@ -71,7 +71,7 @@ private:
     }
 
     bool loadModel() {
-        constexpr size_t kArenaSize = 80 * 1024;
+        constexpr size_t kArenaSize = 90 * 1024;
 
         tensor_arena = (uint8_t*)heap_caps_malloc(kArenaSize, MALLOC_CAP_8BIT);
         if (!tensor_arena) {
@@ -152,7 +152,7 @@ public:
             lastMicReadTime = millis();
         }
 
-        // Read a full 500ms chunk via DMA — blocks until buffer is filled
+        // Read a full 250ms chunk via DMA — blocks until buffer is filled
         size_t bytesRead = mic->readChunk((char*)audioBuffer, BUFFER_SIZE * sizeof(int16_t));
         if (bytesRead < BUFFER_SIZE * sizeof(int16_t)) return; // partial read, skip frame
 
@@ -163,8 +163,8 @@ public:
 
         if (probability > BRUSHING_THRESHOLD) {
             consecutiveBrushings++;
-            // 2 consecutive 500ms hits = 1 second of brushing
-            if (consecutiveBrushings >= 2) {
+            // 4 consecutive 250ms hits = 1 second of brushing
+            if (consecutiveBrushings >= 4) {
                 currentSession.brushingSeconds++;
                 consecutiveBrushings = 0;
                 safeLog("[ACOUSTIC] +1s to Session Brushing Time");
