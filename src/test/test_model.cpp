@@ -12,8 +12,8 @@
 Mic mic(16000); 
 
 // Pre-allocated static buffers to avoid RAM fragmentation
-static const size_t BUFFER_SIZE = 8000; // 500ms @ 16kHz
-static const size_t HOP_SIZE = 8000;    // 500ms hop (no overlap for exactly 0.5-sec periods)
+static const size_t BUFFER_SIZE = 4000; // 250ms @ 16kHz
+static const size_t HOP_SIZE = 4000;    // 250ms hop (no overlap for exactly 0.25-sec periods)
 
 // Move this large audio buffer to the heap as well to free up global BSS memory!
 int16_t* audioBuffer; 
