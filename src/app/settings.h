@@ -2,7 +2,6 @@
 #define SETTINGS_H
 
 #include <Arduino.h>
-#include <Preferences.h>
 
 struct AppSettings {
     float weightEmpty;
@@ -13,28 +12,18 @@ struct AppSettings {
 
 class SettingsManager {
 private:
-    Preferences preferences;
     AppSettings currentSettings;
 
 public:
     void init() {
-        preferences.begin("gramm", false);
-
-        currentSettings.weightEmpty = preferences.getFloat("w_empty", 0.0f);
-        currentSettings.weightCup   = preferences.getFloat("w_cup",   0.0f);
-        currentSettings.weightFull  = preferences.getFloat("w_full",  0.0f);
-        currentSettings.isCalibrated = (currentSettings.weightEmpty > 1.0f &&
-                                        currentSettings.weightCup   > 1.0f &&
-                                        currentSettings.weightFull  > 1.0f);
-
-        if (currentSettings.isCalibrated) {
-            safeLogf("[SETTINGS] Weights loaded from NVS: E=%.1f C=%.1f F=%.1f",
-                     currentSettings.weightEmpty,
-                     currentSettings.weightCup,
-                     currentSettings.weightFull);
-        } else {
-            safeLog("[SETTINGS] No valid calibration in NVS — waiting for mobile app setup");
-        }
+        // Calibration is intentionally NOT persisted across reboots: the user
+        // must set Empty/Cup/Full from the mobile app on every boot. Weights
+        // live in RAM only and survive as long as the device stays powered.
+        currentSettings.weightEmpty  = 0.0f;
+        currentSettings.weightCup    = 0.0f;
+        currentSettings.weightFull   = 0.0f;
+        currentSettings.isCalibrated = false;
+        safeLog("[SETTINGS] Calibration cleared on boot — waiting for mobile app setup");
     }
 
     AppSettings getSettings() {
@@ -51,11 +40,6 @@ public:
         currentSettings.weightFull = wFull;
         // All three slots must carry a real reading before state transitions are allowed
         currentSettings.isCalibrated = (wEmpty > 1.0f && wCup > 1.0f && wFull > 1.0f);
-
-        preferences.putFloat("w_empty", wEmpty);
-        preferences.putFloat("w_cup", wCup);
-        preferences.putFloat("w_full", wFull);
-        preferences.putBool("calibrated", true);
     }
 
     float getLiftThreshold() {
