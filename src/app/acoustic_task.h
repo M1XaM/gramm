@@ -71,7 +71,7 @@ private:
     }
 
     bool loadModel() {
-        constexpr size_t kArenaSize = 90 * 1024;
+        constexpr size_t kArenaSize = 80 * 1024;
 
         tensor_arena = (uint8_t*)heap_caps_malloc(kArenaSize, MALLOC_CAP_8BIT);
         logMemAlloc("tensor_arena", kArenaSize, tensor_arena != nullptr);
