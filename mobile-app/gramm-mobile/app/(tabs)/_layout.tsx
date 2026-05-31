@@ -8,7 +8,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
-  initialRouteName: 'calendar',
+  initialRouteName: 'connection',
 };
 
 const TabLayout = () => {
