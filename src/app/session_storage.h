@@ -22,8 +22,12 @@ private:
 public:
     void init() {
         prefs.begin("sessions", false);
-        loadSessions();
-        cleanOldSessions();
+        // Start every boot with a clean slate: a fresh `make upload-main` reboots
+        // the device, so wiping here means old sessions never carry over between
+        // flashes/test runs. (Mirrors calibration, which is also session-only.)
+        prefs.clear();
+        sessions.clear();
+        safeLog("[STORAGE] Sessions cleared on boot — starting fresh");
     }
 
     void setEpoch(uint32_t epochSec) {

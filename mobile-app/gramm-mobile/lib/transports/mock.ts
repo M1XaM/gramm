@@ -21,17 +21,13 @@ const MOCK_DEVICE: DeviceInfo = { id: 'mock-gramm-001', name: 'Mock Gramm' };
 const simulateMessage = (): DeviceMessage => {
   const ts = Date.now();
   const r = Math.random();
-  if (r < 0.1) {
+  if (r < 0.15) {
     return { ts, type: 'button', value: Math.random() < 0.5 };
   }
-  if (r < 0.25) {
+  if (r < 0.4) {
     return { ts, type: 'battery', value: 60 + Math.floor(Math.random() * 40) };
   }
-  if (r < 0.55) {
-    return { ts, type: 'mic', value: Math.floor(Math.random() * 91) };
-  }
-  const grams = Math.round((Math.random() * 30 + Math.random() * 200) * 10) / 10;
-  return { ts, type: 'loadcell', value: grams };
+  return { ts, type: 'mic', value: Math.floor(Math.random() * 91) };
 };
 
 export const createMockTransport = (): DeviceTransport => {

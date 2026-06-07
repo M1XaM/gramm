@@ -16,7 +16,6 @@
 #define CHAR_WEIGHTS_UUID      "12345678-1234-1234-1234-123456789013"
 #define CHAR_TIME_UUID         "12345678-1234-1234-1234-123456789014"
 #define CHAR_SESSIONS_UUID     "12345678-1234-1234-1234-123456789015"
-#define CHAR_LOADCELL_UUID     "12345678-1234-1234-1234-123456789016"
 #define CHAR_BUTTON_UUID       "12345678-1234-1234-1234-123456789017"
 #define CHAR_MIC_UUID          "12345678-1234-1234-1234-123456789018"
 
@@ -61,7 +60,6 @@ class BLETask {
 private:
     BLEServer* pServer;
     BLECharacteristic* pSessionsChar;
-    BLECharacteristic* pLoadcellChar = nullptr;
     BLECharacteristic* pButtonChar = nullptr;
     BLECharacteristic* pMicChar = nullptr;
     SemaphoreHandle_t bleMutex = nullptr;
@@ -179,12 +177,10 @@ public:
         //   Weights (WRITE):                    2
         //   Time (WRITE):                       2
         //   Sessions (READ+NOTIFY+CCCD):        3
-        //   Loadcell (READ+NOTIFY+CCCD):        3
         //   Button (READ+NOTIFY+CCCD):          3
         //   Mic (READ+NOTIFY+CCCD):             3
-        //   SaveSlot (WRITE):                   2
         //                                      ---
-        //                                       19
+        //                                       14
         BLEService *pService = pServer->createService(BLEUUID(SERVICE_UUID), 30, 0);
 
         // Weights Config — WRITE-only. The device never reports its stored
@@ -218,14 +214,6 @@ public:
         static SessionsCccdCallback sessionsCccdCb;
         sessionsCccd->setCallbacks(&sessionsCccdCb);
         pSessionsChar->addDescriptor(sessionsCccd);
-
-        // Live Loadcell (float32 LE grams)
-        pLoadcellChar = pService->createCharacteristic(
-                                         CHAR_LOADCELL_UUID,
-                                         BLECharacteristic::PROPERTY_READ |
-                                         BLECharacteristic::PROPERTY_NOTIFY
-                                       );
-        pLoadcellChar->addDescriptor(new BLE2902());
 
         // Live Button (uint8 0/1)
         pButtonChar = pService->createCharacteristic(
@@ -276,7 +264,6 @@ public:
         isBleConnected = false;
         sessionsNotifyEnabled = false;
         pSessionsChar = nullptr;
-        pLoadcellChar = nullptr;
         pButtonChar = nullptr;
         pMicChar = nullptr;
         pServer = nullptr;
@@ -304,16 +291,6 @@ public:
     // notify* read the characteristic pointer ONLY after taking the mutex and
     // re-checking `started`, so they can never dereference a pointer tearDown()
     // is freeing on another task. The pre-mutex check is just a fast-path skip.
-    void notifyLoadcell(float grams) {
-        if (!started || !isBleConnected) return;
-        if (xSemaphoreTake(bleMutex, pdMS_TO_TICKS(10)) != pdTRUE) return;
-        if (started && pLoadcellChar) {
-            pLoadcellChar->setValue((uint8_t*)&grams, sizeof(float));
-            pLoadcellChar->notify();
-        }
-        xSemaphoreGive(bleMutex);
-    }
-
     void notifyButton(bool pressed) {
         if (!started || !isBleConnected) return;
         if (xSemaphoreTake(bleMutex, pdMS_TO_TICKS(10)) != pdTRUE) return;

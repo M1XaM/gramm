@@ -86,9 +86,9 @@ export const DevConsole = ({ visible, onClose, status, messages, onClear }: DevC
               </ThemedText>
             </View>
           ) : (
-            messages.map((m) => (
+            messages.map((m, i) => (
               <View
-                key={`${m.ts}-${m.type}`}
+                key={m.id ?? `${m.ts}-${m.type}-${i}`}
                 className="mb-2 bg-surface dark:bg-surface-dark rounded-md3-md p-3"
               >
                 <View className="flex-row justify-between">

@@ -29,13 +29,9 @@ public:
 
     void update() {
         float weight = loadCell->getWeight();
-        // Push the live reading to the client (~10 Hz, this task's tick rate) so
-        // the calibration screen and dev console see grams in real time. No-op
-        // when no client is connected.
-        bleTask.notifyLoadcell(weight);
-        // If the mobile client has fired a "Save <slot>" event, capture the
-        // current reading into the appropriate slot before doing anything
-        // else with `weight`.
+        // Live load-cell grams are intentionally NOT sent to the phone — the app
+        // doesn't need them. Calibration uses the "Save <slot>" capture path
+        // (processPendingSaveSlot) which reads the current weight on demand.
         processPendingSaveSlot(weight);
         float liftThreshold = settingsManager.getLiftThreshold();
         float cupFloor      = settingsManager.getCupFloorThreshold();

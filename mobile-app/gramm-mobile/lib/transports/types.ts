@@ -11,8 +11,15 @@ export type Status = 'disconnected' | 'connecting' | 'connected';
 export type DeviceMessage = {
   /** Local receipt time in ms since epoch. */
   ts: number;
-  type: 'battery' | 'loadcell' | 'button' | 'mic';
-  value: number | boolean;
+  type: 'battery' | 'button' | 'mic' | 'session';
+  value: number | boolean | string;
+  /**
+   * Stable de-dup key. Set for messages that can be delivered more than once
+   * (e.g. a session arriving via both the read and notify paths); when present,
+   * the feed drops a message whose id is already shown. Undefined for transient
+   * live readings, which are always appended.
+   */
+  id?: string;
 };
 
 export type DeviceInfo = {

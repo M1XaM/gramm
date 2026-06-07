@@ -32,7 +32,6 @@ const GRAMM_SERVICE_UUID = '12345678-1234-1234-1234-123456789012';
 const WEIGHTS_CHAR_UUID = '12345678-1234-1234-1234-123456789013';
 const TIME_CHAR_UUID = '12345678-1234-1234-1234-123456789014';
 const SESSIONS_CHAR_UUID = '12345678-1234-1234-1234-123456789015';
-const LOADCELL_CHAR_UUID = '12345678-1234-1234-1234-123456789016';
 const BUTTON_CHAR_UUID = '12345678-1234-1234-1234-123456789017';
 const MIC_CHAR_UUID = '12345678-1234-1234-1234-123456789018';
 const SLOT_INDEX: Record<WeightSlot, number> = { empty: 0, cup: 1, full: 2 };
@@ -333,12 +332,6 @@ export const createWebBleTransport = (): DeviceTransport => {
 
       // Live-data subscriptions are best-effort — subscribeNotify swallows its own
       // errors, so a missing notify char won't block a usable connection.
-      await subscribeNotify(
-        service,
-        LOADCELL_CHAR_UUID,
-        (view) => (view.byteLength >= 4 ? view.getFloat32(0, true) : undefined),
-        'loadcell',
-      );
       await subscribeNotify(
         service,
         BUTTON_CHAR_UUID,

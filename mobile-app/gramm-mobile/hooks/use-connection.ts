@@ -82,8 +82,29 @@ export const useConnection = (): ConnectionApi => {
       onSessions: (sessions) => {
         console.log('[useConnection] sessions:', sessions);
         // Fold completed sessions into the shared store so the calendar/stats
-        // pick them up (independent of the backend server).
+        // pick them up (independent of the backend server)…
         addDeviceSessions(sessions);
+        // …and surface each one in the dev console message feed, de-duplicated by
+        // id (a session can arrive via both the read and notify paths).
+        setConn((c) => {
+          const now = Date.now();
+          const seen = new Set(c.messages.map((m) => m.id).filter(Boolean));
+          const sessionMsgs: DeviceMessage[] = [];
+          for (const s of sessions) {
+            const id = `session:${s.unixTime}-${s.durationSec}-${s.brushingSec}`;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            sessionMsgs.push({
+              ts: now,
+              type: 'session',
+              id,
+              value: `dur=${s.durationSec}s brush=${s.brushingSec}s @${s.unixTime}`,
+            });
+          }
+          if (sessionMsgs.length === 0) return c;
+          const next = [...sessionMsgs, ...c.messages].slice(0, MAX_MESSAGES);
+          return { ...c, messages: next };
+        });
       },
     });
 
