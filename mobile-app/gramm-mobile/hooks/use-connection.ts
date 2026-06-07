@@ -8,6 +8,7 @@ import type {
   Status,
   WeightSlot,
 } from '@/lib/transports';
+import { addDeviceSessions } from '@/lib/session-store';
 
 /**
  * Live device connection. Holds a `DeviceTransport` (Web Bluetooth on web,
@@ -77,6 +78,12 @@ export const useConnection = (): ConnectionApi => {
               : c.batteryPercent;
           return { ...c, messages: next, batteryPercent: nextBattery };
         });
+      },
+      onSessions: (sessions) => {
+        console.log('[useConnection] sessions:', sessions);
+        // Fold completed sessions into the shared store so the calendar/stats
+        // pick them up (independent of the backend server).
+        addDeviceSessions(sessions);
       },
     });
 

@@ -21,6 +21,7 @@
 #include "app/session_storage.h"
 #include "app/ble_task.h"
 #include "app/button_task.h"
+#include "app/audio_buffers.h"
 
 IButton* userButton;
 ILed* statusLed;
@@ -35,6 +36,7 @@ SessionLog currentSession = {0, 0, 0, 0, false};
 SettingsManager settingsManager;
 SessionStorage sessionStorage;
 BLETask bleTask;
+AudioBuffers audioBuffers;
 volatile bool isBleConnected = false;
 
 StateMachine* stateMachine;
@@ -94,28 +96,48 @@ void setup() {
     safeLog(" --- Gramm System --- ");
 
     // ── Boot-time heap map ───────────────────────────────────────────────────
-    // Each step logs how many bytes it consumed and the remaining free heap.
-    safeLogf("[HEAP] Boot        total %u B   free %u B   max block %u B",
+    // Each component reports how much heap it required and whether the request
+    // could be satisfied, in the form:
+    //   [HEAP] <Component> require <N>B [granted]
+    //   [HEAP] <Component> require <N>B [refused: <cause>]
+    safeLogf("[HEAP] Boot total %u B | free %u B | max block %u B",
              ESP.getHeapSize(), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
     uint32_t _h = 0;
-    // Capture free heap before the next allocation block
+    // Capture free heap before a component initialises.
     auto snap = [&_h]() { _h = ESP.getFreeHeap(); };
-    // Print delta and new free heap; negative delta = bytes consumed
-    auto logAlloc = [&_h](const char* label, bool ok = true) {
-        int32_t delta = (int32_t)ESP.getFreeHeap() - (int32_t)_h;
-        safeLogf("[HEAP] %-22s %+7d B   free %u B%s",
-                 label, delta, (uint32_t)ESP.getFreeHeap(), ok ? "" : "  FAIL");
+    // Report consumed bytes (what the component required) and grant/refusal.
+    // `ok=false` means the component's own allocation failed (e.g. a `new`
+    // returned nullptr); `cause` describes why.
+    auto reqLog = [&_h](const char* name, bool ok = true, const char* cause = "out of heap") {
+        int32_t consumed = (int32_t)_h - (int32_t)ESP.getFreeHeap();
+        logHeapRequest(name, consumed < 0 ? 0 : (size_t)consumed, ok, cause);
     };
 
-    snap(); settingsManager.init();                                     logAlloc("Settings + NVS:");
-    snap(); sessionStorage.init();                                      logAlloc("Session storage:");
-    snap(); bleTask.init();                                             logAlloc("BLE stack:");
-    snap(); userButton = new Button(BUTTON_PIN); userButton->init();   logAlloc("Button driver:");
-    snap(); statusLed  = new Led(LED_PIN);       statusLed->init();    logAlloc("LED driver:");
-    snap(); recorder   = new Mic();              recorder->init();     logAlloc("Mic + I2S DMA:");
-    snap(); scale = new LoadCell(HX711_DT_PIN, HX711_SCK_PIN);
-            scale->init();                                             logAlloc("LoadCell + HX711:");
+    snap(); settingsManager.init();   reqLog("Settings + NVS");
+    snap(); sessionStorage.init();    reqLog("Session storage");
+
+    // NOTE: the model arena + audio buffers are NOT reserved here. The BLE stack
+    // (Bluedroid) needs a large slice of heap to accept GATT connections, and the
+    // ~94 KB arena + buffers sitting resident in HOME starves it. They are instead
+    // allocated lazily on lift — but only AFTER the BLE stack is torn down
+    // (bleTask.tearDown), which coalesces the fragmented runtime heap into one
+    // large contiguous block big enough for the arena. On return to HOME the
+    // buffers are freed and BLE is brought back up (see AcousticTask::loadModel /
+    // unloadModel and BLETask::tearDown / bringUp). They log their [HEAP]
+    // require/granted lines at lift time.
+    snap(); bleTask.init();                                            reqLog("BLE stack");
+    // Confirm the BLE stack left enough headroom for connection setup.
+    safeLogf("[HEAP] free after BLE init %u B | max block %u B",
+             ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    snap(); userButton = new Button(BUTTON_PIN); userButton->init();
+            reqLog("Button driver", userButton != nullptr);
+    snap(); statusLed  = new Led(LED_PIN);       statusLed->init();
+            reqLog("LED driver", statusLed != nullptr);
+    snap(); recorder   = new Mic();              recorder->init();
+            reqLog("Mic + I2S DMA", recorder != nullptr);
+    snap(); scale = new LoadCell(HX711_DT_PIN, HX711_SCK_PIN); scale->init();
+            reqLog("LoadCell + HX711", scale != nullptr);
 
     snap();
     stateMachine = new StateMachine(scale);
@@ -123,30 +145,30 @@ void setup() {
     acousticTask = new AcousticTask(recorder);
     syncTask     = new SyncTask();
     buttonTask   = new ButtonTask(userButton);
-    logAlloc("App task objects:");
+    reqLog("App task objects",
+           stateMachine && feedbackTask && acousticTask && syncTask && buttonTask);
 
-    safeLog("[HEAP] ── RTOS tasks ──────────────────────────────────────");
+    safeLog("[HEAP] ── RTOS task stacks ───────────────────────────────");
 
     // SyncBtn first — owns button polling and BLE updates (most critical for UX).
     // Acoustic last — priority 3 would immediately preempt setup() if created earlier.
+    // Each task's stack is its memory requirement; a refused (failed) create
+    // halts the device since the flow can't run a task short.
     auto makeTask = [](const char* name, TaskFunction_t fn, uint32_t stackB, UBaseType_t pri) {
-        uint32_t before = ESP.getFreeHeap();
         bool ok = (xTaskCreate(fn, name, stackB, NULL, pri, NULL) == pdPASS);
-        int32_t delta = (int32_t)ESP.getFreeHeap() - (int32_t)before;
-        safeLogf("[HEAP] Task %-10s req %5u B   %+7d B   free %u B   %s",
-                 name, stackB, delta, (uint32_t)ESP.getFreeHeap(), ok ? "OK" : "FAIL");
+        logHeapRequest(name, stackB, ok, "xTaskCreate out of heap");
         if (!ok) {
             safeLogf("[FATAL] xTaskCreate failed for %s — halting", name);
             while (true) vTaskDelay(pdMS_TO_TICKS(1000));
         }
     };
 
-    makeTask("SyncBtn",  syncTaskFn,     4096, 2);
-    makeTask("Feedback", feedbackTaskFn, 2048, 1);
-    makeTask("State",    stateTaskFn,    4096, 2);
-    makeTask("Acoustic", acousticTaskFn, 8192, 3);
+    makeTask("Task SyncBtn",  syncTaskFn,     4096, 2);
+    makeTask("Task Feedback", feedbackTaskFn, 2048, 1);
+    makeTask("Task State",    stateTaskFn,    4096, 2);
+    makeTask("Task Acoustic", acousticTaskFn, 8192, 3);
 
-    safeLogf("[HEAP] Final       free %u B   max block %u B",
+    safeLogf("[HEAP] Final free %u B | max block %u B",
              ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 }
 

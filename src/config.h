@@ -21,4 +21,13 @@
 
 #define LIFT_THRESHOLD_GRAMS 5.0f
 
+// --- Brushing goal ---
+// Total target brushing time for ONE session, in seconds. Change this single
+// value to retune the whole experience — the LED paces you through four equal
+// quarters of it: a 5-blink burst at each 1/4, 2/4, 3/4 mark, then a continuous
+// blink once the full goal is reached (until you put the brush back).
+//   120 = 2 minutes  -> bursts at 30s / 60s / 90s, solid at 120s
+//    60 = 1 minute    -> bursts at 15s / 30s / 45s, solid at 60s
+#define BRUSHING_GOAL_SECONDS 120
+
 #endif // CONFIG_H

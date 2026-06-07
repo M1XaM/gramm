@@ -20,6 +20,7 @@
 import type {
   DeviceInfo,
   DeviceMessage,
+  DeviceSession,
   DeviceTransport,
   Status,
   TransportHandlers,
@@ -29,10 +30,25 @@ import type {
 // Gramm BLE protocol (see docs/BLE_PROTOCOL.md).
 const GRAMM_SERVICE_UUID = '12345678-1234-1234-1234-123456789012';
 const WEIGHTS_CHAR_UUID = '12345678-1234-1234-1234-123456789013';
+const TIME_CHAR_UUID = '12345678-1234-1234-1234-123456789014';
+const SESSIONS_CHAR_UUID = '12345678-1234-1234-1234-123456789015';
 const LOADCELL_CHAR_UUID = '12345678-1234-1234-1234-123456789016';
 const BUTTON_CHAR_UUID = '12345678-1234-1234-1234-123456789017';
 const MIC_CHAR_UUID = '12345678-1234-1234-1234-123456789018';
 const SLOT_INDEX: Record<WeightSlot, number> = { empty: 0, cup: 1, full: 2 };
+
+// Parse the device's Sessions payload: "unixTime,durationSec,brushingSec;" repeated.
+const parseSessions = (text: string): DeviceSession[] => {
+  const out: DeviceSession[] = [];
+  for (const part of text.split(';')) {
+    const t = part.trim();
+    if (!t) continue;
+    const [u, d, b] = t.split(',').map((n) => Number(n));
+    if (Number.isNaN(u) || Number.isNaN(d) || Number.isNaN(b)) continue;
+    out.push({ unixTime: u, durationSec: d, brushingSec: b });
+  }
+  return out;
+};
 
 // Minimal local Web Bluetooth typings — enough for what we touch here. The
 // full surface lives in `@types/web-bluetooth`; we keep these inline so the
@@ -88,6 +104,67 @@ const getBluetooth = (): Bluetooth | null => {
 };
 
 export const isWebBluetoothAvailable = (): boolean => getBluetooth() !== null;
+
+// Reject a promise if it doesn't settle within `ms`. Needed because on Linux/BlueZ
+// gatt.connect() can BLOCK INDEFINITELY (not reject) — a plain retry loop would
+// never get past the first hung attempt.
+const withTimeout = <T>(p: Promise<T>, ms: number, label: string): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const id = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(id);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(id);
+        reject(e);
+      },
+    );
+  });
+
+// Connect AND resolve the Gramm primary service as a single retried unit, with a
+// per-attempt timeout + short backoff. On Linux/BlueZ the connection frequently
+// aborts ("Connection attempt failed"/le-connection-abort-by-local), hangs forever,
+// OR — as seen in practice — succeeds and then drops the link a moment later, so
+// getPrimaryService throws "GATT Server is disconnected". Retrying ONLY gatt.connect()
+// isn't enough: the connect must succeed AND survive long enough to discover the
+// service. So both happen inside the same retry iteration; a flap after connect
+// tears the link down and tries again from scratch. Native apps like nRF Connect do
+// the equivalent internally, which is why they connect where a single shot does not.
+const connectAndResolve = async (
+  gatt: { connect: () => Promise<GattServer> } & GattServer,
+  attempts = 5,
+  perAttemptMs = 5000,
+  delayMs = 500,
+): Promise<{ server: GattServer; service: BtService }> => {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const server = await withTimeout(gatt.connect(), perAttemptMs, `gatt.connect #${i + 1}`);
+      const service = await withTimeout(
+        server.getPrimaryService(GRAMM_SERVICE_UUID),
+        perAttemptMs,
+        `getPrimaryService #${i + 1}`,
+      );
+      return { server, service };
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[web-ble] connect+discover attempt ${i + 1}/${attempts} failed: ${msg}`);
+      // Tear down any half-open / flapping link BlueZ may have left before retrying.
+      if (gatt.connected) {
+        try {
+          gatt.disconnect();
+        } catch {
+          // Ignore — nothing to tear down.
+        }
+      }
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw lastErr;
+};
 
 export const createWebBleTransport = (): DeviceTransport => {
   const subs = new Set<TransportHandlers>();
@@ -164,6 +241,41 @@ export const createWebBleTransport = (): DeviceTransport => {
     }
   };
 
+  const emitSessions = (text: string) => {
+    const sessions = parseSessions(text);
+    if (sessions.length === 0) return;
+    console.log('[web-ble] sessions received:', sessions.length);
+    subs.forEach((h) => h.onSessions?.(sessions));
+  };
+
+  const subscribeSessions = async (service: BtService) => {
+    try {
+      const char = await service.getCharacteristic(SESSIONS_CHAR_UUID);
+      const listener: BtCharacteristicListener = (event) => {
+        const view = event.target.value;
+        if (!view) return;
+        emitSessions(new TextDecoder().decode(view));
+      };
+      char.addEventListener('characteristicvaluechanged', listener);
+      await char.startNotifications();
+      notifySubs.push({ char, listener });
+
+      // Reliable delivery path: also READ the current value right now. The device
+      // keeps it populated with pending sessions, so this delivers them on connect
+      // even if notifications are flaky. The store is idempotent, so receiving the
+      // same session via read AND notify is harmless.
+      try {
+        const view = await char.readValue();
+        emitSessions(new TextDecoder().decode(view));
+      } catch (readErr) {
+        console.warn('[web-ble] sessions read failed:', readErr);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`[web-ble] sessions subscribe failed (${SESSIONS_CHAR_UUID}):`, message);
+    }
+  };
+
   const doConnect = async () => {
     const bt = getBluetooth();
     if (!bt) {
@@ -195,52 +307,67 @@ export const createWebBleTransport = (): DeviceTransport => {
         setStatus('connected');
         return;
       }
-      server = await dev.gatt.connect();
+      // Connect + resolve the Gramm service together, retrying through BlueZ's
+      // post-connect link flaps. Throws (→ outer catch → disconnected) only after
+      // all attempts fail, so we never report a useless half-connection.
+      const resolved = await connectAndResolve(dev.gatt);
+      server = resolved.server;
+      const service = resolved.service;
 
-      // Try to resolve the Weights characteristic. If the picked device
-      // isn't a Gramm, this throws — we still report `connected` so the UI
-      // works; `resetWeight` will warn when invoked.
+      // Diagnostic: dump every characteristic the browser thinks the service
+      // exposes (helps spot a stale Chrome GATT cache after a firmware change).
       try {
-        const service = await server.getPrimaryService(GRAMM_SERVICE_UUID);
-
-        // Diagnostic: dump every characteristic the browser thinks the
-        // service exposes. If …019 is missing here, either the firmware
-        // wasn't re-flashed or Chrome is serving a stale GATT cache.
-        try {
-          const allChars = await service.getCharacteristics();
-          console.log(
-            '[web-ble] Gramm service characteristics seen by browser:',
-            allChars.map((c) => c.uuid),
-          );
-        } catch (err) {
-          console.warn('[web-ble] getCharacteristics() failed:', err);
-        }
-
-        weightsChar = await service.getCharacteristic(WEIGHTS_CHAR_UUID);
-
-        await subscribeNotify(
-          service,
-          LOADCELL_CHAR_UUID,
-          (view) => (view.byteLength >= 4 ? view.getFloat32(0, true) : undefined),
-          'loadcell',
-        );
-        await subscribeNotify(
-          service,
-          BUTTON_CHAR_UUID,
-          (view) => (view.byteLength >= 1 ? view.getUint8(0) !== 0 : undefined),
-          'button',
-        );
-        await subscribeNotify(
-          service,
-          MIC_CHAR_UUID,
-          (view) => (view.byteLength >= 1 ? view.getUint8(0) : undefined),
-          'mic',
+        const allChars = await service.getCharacteristics();
+        console.log(
+          '[web-ble] Gramm service characteristics seen by browser:',
+          allChars.map((c) => c.uuid),
         );
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        console.warn('[web-ble] Gramm Weights characteristic unavailable:', message);
-        weightsChar = null;
+        console.warn('[web-ble] getCharacteristics() failed:', err);
       }
+
+      // The Weights characteristic is required for the app to be useful, so its
+      // failure propagates to the outer catch (→ disconnected) rather than leaving
+      // a "connected" UI whose weight buttons silently do nothing.
+      weightsChar = await service.getCharacteristic(WEIGHTS_CHAR_UUID);
+
+      // Live-data subscriptions are best-effort — subscribeNotify swallows its own
+      // errors, so a missing notify char won't block a usable connection.
+      await subscribeNotify(
+        service,
+        LOADCELL_CHAR_UUID,
+        (view) => (view.byteLength >= 4 ? view.getFloat32(0, true) : undefined),
+        'loadcell',
+      );
+      await subscribeNotify(
+        service,
+        BUTTON_CHAR_UUID,
+        (view) => (view.byteLength >= 1 ? view.getUint8(0) !== 0 : undefined),
+        'button',
+      );
+      await subscribeNotify(
+        service,
+        MIC_CHAR_UUID,
+        (view) => (view.byteLength >= 1 ? view.getUint8(0) : undefined),
+        'mic',
+      );
+
+      // Sync the device clock so session timestamps + its 7-day cleanup are
+      // correct. The firmware does atol() on the written value, so send ASCII
+      // epoch seconds. Best-effort — a missing Time char must not block connect.
+      try {
+        const timeChar = await service.getCharacteristic(TIME_CHAR_UUID);
+        const epoch = Math.floor(Date.now() / 1000).toString();
+        await timeChar.writeValue(new TextEncoder().encode(epoch));
+        console.log('[web-ble] synced device time:', epoch);
+      } catch (err) {
+        console.warn('[web-ble] time sync failed:', err);
+      }
+
+      // Subscribe to completed sessions. The device flushes any stored sessions
+      // the moment we subscribe (on connect/reconnect), so this is how finished
+      // brushing data reaches the calendar.
+      await subscribeSessions(service);
 
       setStatus('connected');
     } catch (err) {

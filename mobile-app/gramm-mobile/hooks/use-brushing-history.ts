@@ -1,79 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { ApiError, getDaily, toIsoDate, type DailyDto } from '@/lib/api';
-import { brushingForMonth, type BrushingDay } from '@/lib/mock-brushing';
+import { emptyMonth, type BrushingDay } from '@/lib/brushing';
+import {
+  getDeviceSessionsServerSnapshot,
+  getDeviceSessionsSnapshot,
+  subscribeDeviceSessions,
+  type DeviceDayMap,
+} from '@/lib/session-store';
 
 /**
- * Brushing history fetched from the server's `/brushing/daily` endpoint and
- * shaped into the existing `BrushingDay[]` contract used by the calendar +
- * stats screens. While a real device is not yet pushing data, the server's
- * table is empty for most days — fall back to deterministic mock entries so
- * the UI looks alive. Days the server *does* return override the mock.
+ * Brushing history for the calendar + stats screens. Two real sources, no
+ * simulation: the backend server's `/brushing/daily` endpoint AND the device's
+ * own sessions received over BLE (lib/session-store). Device sessions take
+ * precedence for the slots they fill, so a session that just finished shows up
+ * immediately — even with the server offline.
  */
 
 export type HistoryState = {
   days: BrushingDay[];
   loading: boolean;
   error: Error | null;
-  /** True when at least one day came from the server (vs. all mock). */
+  /** True when at least one day came from the server. */
   fromServer: boolean;
 };
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const dayKey = (year: number, month: number, day: number) =>
+  `${year}-${pad2(month + 1)}-${pad2(day)}`;
 
 const dailyByDay = (dto: DailyDto[]): Map<number, DailyDto> => {
   const map = new Map<number, DailyDto>();
   for (const row of dto) {
-    // row.date is YYYY-MM-DD
-    const day = Number(row.date.slice(8, 10));
+    const day = Number(row.date.slice(8, 10)); // row.date is YYYY-MM-DD
     if (!Number.isNaN(day)) map.set(day, row);
   }
   return map;
 };
 
-const mergeWithMock = (
+// Build one month: empty scaffold ← server rows ← device sessions (device wins
+// per slot it fills). `month` is 0-indexed like Date.
+const overlayMonth = (
   year: number,
   month: number,
-  today: Date,
   serverRows: DailyDto[],
+  deviceMap: DeviceDayMap,
 ): { days: BrushingDay[]; fromServer: boolean } => {
-  const mock = brushingForMonth(year, month, today);
-  if (serverRows.length === 0) return { days: mock, fromServer: false };
-
   const byDay = dailyByDay(serverRows);
-  const merged = mock.map((d) => {
+  let fromServer = false;
+
+  const days = emptyMonth(year, month).map((d) => {
+    let morning: number | undefined;
+    let evening: number | undefined;
+
     const row = byDay.get(d.day);
-    if (!row) return d;
-    return {
-      day: d.day,
-      morningSeconds: row.morning_seconds ?? undefined,
-      eveningSeconds: row.evening_seconds ?? undefined,
-    };
-  });
-  return { days: merged, fromServer: true };
-};
-
-const stitchMonths = (start: Date, end: Date, today: Date): BrushingDay[] => {
-  const out: BrushingDay[] = [];
-  let y = start.getFullYear();
-  let m = start.getMonth();
-  const endY = end.getFullYear();
-  const endM = end.getMonth();
-  while (y < endY || (y === endY && m <= endM)) {
-    out.push(...brushingForMonth(y, m, today));
-    if (m === 11) {
-      y += 1;
-      m = 0;
-    } else {
-      m += 1;
+    if (row) {
+      fromServer = true;
+      morning = row.morning_seconds ?? undefined;
+      evening = row.evening_seconds ?? undefined;
     }
-  }
-  return out;
+
+    const dev = deviceMap[dayKey(year, month, d.day)];
+    if (dev) {
+      if (dev.morningSeconds !== undefined) morning = dev.morningSeconds;
+      if (dev.eveningSeconds !== undefined) evening = dev.eveningSeconds;
+    }
+
+    if (morning === undefined && evening === undefined) return d;
+    return { day: d.day, morningSeconds: morning, eveningSeconds: evening };
+  });
+
+  return { days, fromServer };
 };
 
-const stitchMonthsWithServer = (
+const overlayMonths = (
   start: Date,
   end: Date,
-  today: Date,
   serverRows: DailyDto[],
+  deviceMap: DeviceDayMap,
 ): { days: BrushingDay[]; fromServer: boolean } => {
   const out: BrushingDay[] = [];
   let y = start.getFullYear();
@@ -87,7 +91,7 @@ const stitchMonthsWithServer = (
       const rm = Number(r.date.slice(5, 7)) - 1;
       return ry === y && rm === m;
     });
-    const merged = mergeWithMock(y, m, today, monthRows);
+    const merged = overlayMonth(y, m, monthRows, deviceMap);
     if (merged.fromServer) any = true;
     out.push(...merged.days);
     if (m === 11) {
@@ -100,39 +104,35 @@ const stitchMonthsWithServer = (
   return { days: out, fromServer: any };
 };
 
+type ServerState = { rows: DailyDto[]; loading: boolean; error: Error | null };
+
+const useDeviceMap = (): DeviceDayMap =>
+  useSyncExternalStore(
+    subscribeDeviceSessions,
+    getDeviceSessionsSnapshot,
+    getDeviceSessionsServerSnapshot,
+  );
+
 export const useBrushingMonth = (year: number, month: number, today: Date): HistoryState => {
-  const [state, setState] = useState<HistoryState>(() => ({
-    days: brushingForMonth(year, month, today),
-    loading: true,
-    error: null,
-    fromServer: false,
-  }));
+  const deviceMap = useDeviceMap();
+  const [server, setServer] = useState<ServerState>({ rows: [], loading: true, error: null });
 
   useEffect(() => {
     let cancelled = false;
-    setState((s) => ({ ...s, loading: true, error: null }));
+    setServer((s) => ({ ...s, loading: true, error: null }));
 
     const from = toIsoDate(new Date(year, month, 1));
     const to = toIsoDate(new Date(year, month + 1, 0));
 
     getDaily(from, to)
       .then((rows) => {
-        if (cancelled) return;
-        const { days, fromServer } = mergeWithMock(year, month, today, rows);
-        setState({ days, loading: false, error: null, fromServer });
+        if (!cancelled) setServer({ rows, loading: false, error: null });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        // Server unreachable / not running — keep the mock so the UI works
-        // offline. Surface the error so the caller can show a banner if it
-        // wants to.
+        // Server unreachable — device sessions still render (no simulation).
         const error = err instanceof Error ? err : new ApiError(0, 'Unknown error');
-        setState({
-          days: brushingForMonth(year, month, today),
-          loading: false,
-          error,
-          fromServer: false,
-        });
+        setServer({ rows: [], loading: false, error });
       });
 
     return () => {
@@ -140,19 +140,17 @@ export const useBrushingMonth = (year: number, month: number, today: Date): Hist
     };
   }, [year, month, today]);
 
-  return state;
+  const { days, fromServer } = useMemo(
+    () => overlayMonth(year, month, server.rows, deviceMap),
+    [year, month, server.rows, deviceMap],
+  );
+
+  return { days, loading: server.loading, error: server.error, fromServer };
 };
 
 export const useBrushingRange = (start: Date, end: Date): HistoryState => {
-  // start/end are full Dates; we re-derive month windows because the existing
-  // BrushingDay[] is implicitly per-month. For "last 60 days" we just stitch
-  // two months together — same shape as `last60DaysOfBrushing` did.
-  const [state, setState] = useState<HistoryState>(() => ({
-    days: stitchMonths(start, end, end),
-    loading: true,
-    error: null,
-    fromServer: false,
-  }));
+  const deviceMap = useDeviceMap();
+  const [server, setServer] = useState<ServerState>({ rows: [], loading: true, error: null });
 
   // Stable keys for the effect — Date references would re-fire every render.
   const startKey = toIsoDate(start);
@@ -160,29 +158,16 @@ export const useBrushingRange = (start: Date, end: Date): HistoryState => {
 
   useEffect(() => {
     let cancelled = false;
-    setState((s) => ({ ...s, loading: true, error: null }));
+    setServer((s) => ({ ...s, loading: true, error: null }));
 
     getDaily(startKey, endKey)
       .then((rows) => {
-        if (cancelled) return;
-        const today = new Date(endKey + 'T00:00:00');
-        const merged = stitchMonthsWithServer(start, end, today, rows);
-        setState({
-          days: merged.days,
-          loading: false,
-          error: null,
-          fromServer: merged.fromServer,
-        });
+        if (!cancelled) setServer({ rows, loading: false, error: null });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
         const error = err instanceof Error ? err : new ApiError(0, 'Unknown error');
-        setState({
-          days: stitchMonths(start, end, end),
-          loading: false,
-          error,
-          fromServer: false,
-        });
+        setServer({ rows: [], loading: false, error });
       });
 
     return () => {
@@ -191,5 +176,12 @@ export const useBrushingRange = (start: Date, end: Date): HistoryState => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startKey, endKey]);
 
-  return state;
+  const { days, fromServer } = useMemo(
+    () => overlayMonths(start, end, server.rows, deviceMap),
+    // start/end captured via stable keys; deviceMap/rows drive recompute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [startKey, endKey, server.rows, deviceMap],
+  );
+
+  return { days, loading: server.loading, error: server.error, fromServer };
 };

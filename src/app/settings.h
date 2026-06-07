@@ -38,8 +38,14 @@ public:
         currentSettings.weightEmpty = wEmpty;
         currentSettings.weightCup = wCup;
         currentSettings.weightFull = wFull;
-        // All three slots must carry a real reading before state transitions are allowed
-        currentSettings.isCalibrated = (wEmpty > 1.0f && wCup > 1.0f && wFull > 1.0f);
+        // Calibration is valid when the three readings are ordered empty < cup
+        // < full and the cup/full slots carry a real load. The empty slot is
+        // captured on a bare, freshly-tared sensor and legitimately reads ~0 g,
+        // so it must NOT be required to clear 1 g. The old rule (all three
+        // > 1 g) made calibration impossible: saving the empty slot stored ~0,
+        // isCalibrated stayed false, and HOME never armed for a lift.
+        currentSettings.isCalibrated =
+            (wCup > 1.0f && wFull > wCup && wEmpty < wCup);
     }
 
     float getLiftThreshold() {

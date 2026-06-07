@@ -28,10 +28,24 @@ inline void logMemStats() {
              ESP.getHeapSize(), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 }
 
-// Per-component allocation log: [MEM] <name> <N> B requested <allocated|disapproved>
+// Per-component request log, in the form the FLOW asks for:
+//   [HEAP] <Component> require <N>B [granted]
+//   [HEAP] <Component> require <N>B [refused: <cause>]
+// `cause` is ignored when granted; pass the reason the allocation could not
+// be satisfied (e.g. "out of heap", "no contiguous block") when refused.
+inline void logHeapRequest(const char* component, size_t bytes, bool granted,
+                           const char* cause = "") {
+    if (granted) {
+        safeLogf("[HEAP] %s require %uB [granted]", component, (unsigned)bytes);
+    } else {
+        safeLogf("[HEAP] %s require %uB [refused: %s]",
+                 component, (unsigned)bytes, cause);
+    }
+}
+
+// Back-compat shim for call sites that still report a raw alloc result.
 inline void logMemAlloc(const char* component, size_t bytes, bool ok) {
-    safeLogf("[MEM] %s %u B requested %s",
-             component, (unsigned)bytes, ok ? "allocated" : "disapproved");
+    logHeapRequest(component, bytes, ok, "out of heap");
 }
 
 #endif // LOGGER_H

@@ -1,4 +1,4 @@
-import type { BrushingDay } from '@/lib/mock-brushing';
+import type { BrushingDay } from '@/lib/brushing';
 
 export type Stats = {
   /** Mean brushing duration in seconds across all recorded sessions (both slots, whichever are present). Null if no sessions. */

@@ -21,10 +21,22 @@ export type DeviceInfo = {
   name: string | null;
 };
 
+/** One completed brushing session as reported by the device's Sessions char. */
+export type DeviceSession = {
+  /** Device epoch seconds (0 if the device clock was never synced). */
+  unixTime: number;
+  /** Wall-clock seconds the brush was out of the holder. */
+  durationSec: number;
+  /** Seconds the model classified as actual brushing. */
+  brushingSec: number;
+};
+
 export type TransportHandlers = {
   onStatus: (s: Status) => void;
   onMessage: (m: DeviceMessage) => void;
   onDevice: (d: DeviceInfo | null) => void;
+  /** A batch of completed sessions pushed by the device (on connect/sync). */
+  onSessions?: (sessions: DeviceSession[]) => void;
 };
 
 /** Slot within the 12-byte Weights characteristic (see docs/BLE_PROTOCOL.md). */
