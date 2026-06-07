@@ -20,12 +20,11 @@ class AcousticTask {
 private:
     IMic* mic;
     bool active = false;
-    bool windowPrimed = false;        // true once `window` holds a full 250 ms frame
 
-    // FLOW: "each 6 positive sections results in one additional second of
-    // brushed teeth." We count positive 250 ms windows; every 6 → +1 second.
+    // 500 ms frames, non-overlapping: two CONSECUTIVE positive frames count as
+    // one second of brushing (a single miss resets the streak).
     int positiveSections = 0;
-    static const int SECTIONS_PER_BRUSH_SECOND = 6;
+    static const int SECTIONS_PER_BRUSH_SECOND = 2;
     const float BRUSHING_THRESHOLD = 0.6f;
     unsigned long lastProbLog = 0;    // throttle for the live probability log
 
@@ -35,7 +34,7 @@ private:
     TfLiteTensor* input = nullptr;
     TfLiteTensor* output = nullptr;
 
-    // The model is a Conv1D classifier over the RAW WAVEFORM (input [1, 4000, 1],
+    // The model is a Conv1D classifier over the RAW WAVEFORM (input [1, 8000, 1],
     // INT8) — NOT MFCC features. The single pre-processing step, which must match
     // training exactly (see src/model/sound_classifier_fixed.ipynb), is per-chunk
     // peak normalization: `chunk / (max(|chunk|) + 1e-8)`. Output is a 2-class
@@ -129,7 +128,6 @@ private:
                  (unsigned)TENSOR_ARENA_BYTES, ESP.getFreeHeap());
         if (interpreter) { delete interpreter; interpreter = nullptr; }
         input = nullptr; output = nullptr;
-        windowPrimed = false;
         audioBuffers.release();
         // Heap is contiguous again — restore BLE so the phone can reconnect/sync.
         bleTask.bringUp();
@@ -162,32 +160,15 @@ public:
             }
             active = true;
             positiveSections = 0;
-            windowPrimed = false;
         }
 
-        // Prime the window with a full 250 ms frame the first time, then slide
-        // it forward one 125 ms hop per step (50% overlap between frames).
-        if (!windowPrimed) {
-            size_t want = AUDIO_WINDOW_SAMPLES * sizeof(int16_t);
-            size_t got = mic->readChunk((char*)audioBuffers.window, want);
-            if (got < want) return;                 // partial DMA read — retry
-            windowPrimed = true;
-        } else {
-            // Shift the older half down, capture a fresh hop into the second
-            // audio buffer, then append it to the tail of the window.
-            memmove(audioBuffers.window,
-                    audioBuffers.window + AUDIO_HOP_SAMPLES,
-                    (AUDIO_WINDOW_SAMPLES - AUDIO_HOP_SAMPLES) * sizeof(int16_t));
+        // Read a full, independent 500 ms chunk via DMA (blocks until filled),
+        // then classify it. Non-overlapping frames.
+        size_t want = AUDIO_CHUNK_SAMPLES * sizeof(int16_t);
+        size_t got = mic->readChunk((char*)audioBuffers.audioBuffer, want);
+        if (got < want) return;                     // partial DMA read — skip frame
 
-            size_t want = AUDIO_HOP_SAMPLES * sizeof(int16_t);
-            size_t got = mic->readChunk((char*)audioBuffers.capture, want);
-            if (got < want) { windowPrimed = false; return; } // re-prime on short read
-
-            memcpy(audioBuffers.window + (AUDIO_WINDOW_SAMPLES - AUDIO_HOP_SAMPLES),
-                   audioBuffers.capture, want);
-        }
-
-        float probability = runModelInference(audioBuffers.window, AUDIO_WINDOW_SAMPLES);
+        float probability = runModelInference(audioBuffers.audioBuffer, AUDIO_CHUNK_SAMPLES);
 
         float clamped = probability < 0.0f ? 0.0f : (probability > 1.0f ? 1.0f : probability);
         bleTask.notifyMic((uint8_t)(clamped * 100.0f));
@@ -211,6 +192,8 @@ public:
                 safeLogf("[ACOUSTIC] Total brushing time: %us / %us goal",
                          currentSession.brushingSeconds, (unsigned)BRUSHING_GOAL_SECONDS);
             }
+        } else {
+            positiveSections = 0;   // consecutive: a miss breaks the streak
         }
     }
 };

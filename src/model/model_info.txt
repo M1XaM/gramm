@@ -1,15 +1,18 @@
 === Model Information for ESP32 ===
 
-Input shape: [   1 4000    1]
+Variant: 500 ms acoustic model (consecutive, non-overlapping)
+
+Input shape: [   1 8000    1]   (500 ms @ 16 kHz raw waveform)
 Input type: INT8
-Input scale: 0.007843137718737125
-Input zero point: -1
-
-Output shape: [1 2]
+Output shape: [1 2]             (softmax: [background, brushing])
 Output type: INT8
-Output scale: 0.00390625
-Output zero point: -128
 
-Model size: 9872 bytes
+Model size: 6864 bytes
 Sample rate: 16000 Hz
-Chunk samples: 4000
+Chunk samples: 8000  (500 ms, non-overlapping frames)
+
+Pre-processing (must match training, sound_classifier_fixed.ipynb):
+  per-chunk peak normalization: chunk / (max(|chunk|) + 1e-8)
+
+Inference cadence: 2 consecutive positive frames (>0.6) = 1 second brushing.
+Quantization scale/zero-point are read from the tensors at runtime.
