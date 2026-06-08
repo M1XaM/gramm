@@ -63,8 +63,18 @@ public:
     }
 
     float getHomeThreshold() {
-        // A bit of hysteresis for putting it back
-        return currentSettings.weightFull > 0 ? currentSettings.weightFull * 0.9f : 45.0f; 
+        // "Brush put back" threshold that ends the session. The brush rarely
+        // settles at the exact calibrated full weight (it rests at an angle, or
+        // off-centre), so requiring 90% of full left the reading stuck in limbo —
+        // above the lift band but below 0.9*full — and the session never ended.
+        // Use 80% of full instead, but floor it just above the lift band's upper
+        // edge so it always keeps real hysteresis and weight can never satisfy
+        // both "lifted" and "home" at once.
+        if (currentSettings.weightFull <= 0) return 45.0f;
+        float lift = getLiftThreshold();
+        float home = currentSettings.weightFull * 0.8f;
+        float minHome = lift + 0.15f * (currentSettings.weightFull - lift);
+        return home > minHome ? home : minHome;
     }
 };
 

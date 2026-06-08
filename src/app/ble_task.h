@@ -568,20 +568,33 @@ inline void WeightsCallback::onWrite(BLECharacteristic *pCharacteristic) {
 }
 
 // Helper for the main loop / state machine: if the client has requested a
-// "Save <slot>" action, capture `currentWeight` into the appropriate slot
-// in settingsManager. No-op if nothing pending.
-inline void processPendingSaveSlot(float currentWeight) {
+// "Save <slot>" action, store the current load-cell reading into the matching
+// slot in settingsManager. Returns the slot that was just saved (0/1/2), or -1
+// if nothing was pending — the caller uses a returned 0 (empty) to re-tare the
+// sensor so the bare holder becomes the true zero.
+//
+//   empty (0): stored as 0 g (the caller then tares the sensor, so every other
+//              slot is measured relative to a clean zero). Cup/Full are cleared
+//              because they must be re-saved on top of the new zero.
+//   cup (1) / cup-with-toothbrush (2): store the current reading. Once empty has
+//              tared the sensor, heavier loads read strictly higher, so cup < full.
+inline int8_t processPendingSaveSlot(float currentWeight) {
     int8_t saveSlot = bleTask.takePendingSaveSlot();
-    if (saveSlot < 0) return;
+    if (saveSlot < 0) return -1;
+
     AppSettings s = settingsManager.getSettings();
-    float wE = (saveSlot == 0) ? currentWeight : s.weightEmpty;
-    float wC = (saveSlot == 1) ? currentWeight : s.weightCup;
-    float wF = (saveSlot == 2) ? currentWeight : s.weightFull;
+    float wE = (saveSlot == 0) ? 0.0f         : s.weightEmpty;
+    float wC = (saveSlot == 1) ? currentWeight : (saveSlot == 0 ? 0.0f : s.weightCup);
+    float wF = (saveSlot == 2) ? currentWeight : (saveSlot == 0 ? 0.0f : s.weightFull);
     settingsManager.updateWeights(wE, wC, wF);
-    const char* name = (saveSlot == 0) ? "empty"
-                     : (saveSlot == 1) ? "cup"
-                     : "cup with toothbrush";
-    safeLogf("[BLE]    -> SAVED %s slot = %.2f g", name, currentWeight);
+
+    if (saveSlot == 0) {
+        safeLog("[BLE]    -> SAVED empty slot = 0.00 g (sensor will re-tare; cup/full reset)");
+    } else {
+        const char* name = (saveSlot == 1) ? "cup" : "cup with toothbrush";
+        safeLogf("[BLE]    -> SAVED %s slot = %.2f g", name, currentWeight);
+    }
+    return saveSlot;
 }
 
 // These three run in the BLE host-task callback context. They MUST stay trivial:

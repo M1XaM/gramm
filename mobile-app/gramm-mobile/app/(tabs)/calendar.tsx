@@ -15,7 +15,6 @@ const legend: LegendRow[] = [
   { label: 'Under 1 min', morning: 20, evening: 20 },
   { label: '1–1:30', morning: 70, evening: 70 },
   { label: '1:30–2 min', morning: 100, evening: 100 },
-  { label: '2+ min (goal)', morning: 130, evening: 130 },
 ];
 
 const CalendarScreen = () => {
@@ -48,9 +47,6 @@ const CalendarScreen = () => {
         contentContainerClassName="px-5 pt-4 pb-32"
       >
         <ThemedText type="title">Calendar</ThemedText>
-        <ThemedText className="mt-1 text-on-surface-muted dark:text-on-surface-muted-dark">
-          Left half = morning, right half = evening.
-        </ThemedText>
 
         <Card className="mt-6">
           <MonthView
@@ -76,6 +72,9 @@ const CalendarScreen = () => {
               </View>
             ))}
           </View>
+          <ThemedText className="mt-4 text-on-surface-muted dark:text-on-surface-muted-dark">
+            Left half = morning, right half = evening.
+          </ThemedText>
         </Card>
       </ScrollView>
     </SafeAreaView>

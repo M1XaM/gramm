@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Text, View } from 'react-native';
 
 export type BrushBucket = 'none' | 'short' | 'ok' | 'good' | 'great';
@@ -21,14 +22,19 @@ export const bucketFor = (seconds: number | undefined): BrushBucket => {
   return 'great';
 };
 
-// Use concrete classes (not template-interpolated) so tailwind's JIT picks them up.
-const bgByBucket: Record<BrushBucket, string> = {
-  none: 'bg-brush-none',
-  short: 'bg-brush-short',
-  ok: 'bg-brush-ok',
-  good: 'bg-brush-good',
-  great: 'bg-brush-great',
+// Hex values mirror the `brush-*` colors in tailwind.config.js — kept here
+// because the diagonal split is painted with a gradient (which needs real
+// colors, not tailwind classes). Keep the two in sync.
+const colorByBucket: Record<BrushBucket, string> = {
+  none: '#37486B',
+  short: '#D33648',
+  ok: '#F2B01E',
+  good: '#FFD23F',
+  great: '#08C291',
 };
+
+// Slight transparency on the fill so the centered day number stays readable.
+const FILL_OPACITY = 0.85;
 
 type DayCircleProps = {
   /** Seconds brushed in the morning. Undefined = no session recorded. */
@@ -42,8 +48,10 @@ type DayCircleProps = {
 };
 
 /**
- * A day indicator: a circle split vertically into a left (morning) half and a
- * right (evening) half, each tinted by brushing duration.
+ * A day indicator: a circle split DIAGONALLY into a top-left (morning) half and
+ * a bottom-right (evening) half, each tinted by brushing duration. The hard
+ * color stop at 0.5 along the top-left→bottom-right gradient makes a crisp
+ * diagonal edge (running bottom-left → top-right).
  */
 export const DayCircle = ({
   morningSeconds,
@@ -51,16 +59,21 @@ export const DayCircle = ({
   label,
   size = 40,
 }: DayCircleProps) => {
-  const morningBg = bgByBucket[bucketFor(morningSeconds)];
-  const eveningBg = bgByBucket[bucketFor(eveningSeconds)];
+  const morning = colorByBucket[bucketFor(morningSeconds)];
+  const evening = colorByBucket[bucketFor(eveningSeconds)];
 
   return (
     <View
       style={{ width: size, height: size, borderRadius: size / 2 }}
-      className="overflow-hidden flex-row items-center justify-center"
+      className="overflow-hidden items-center justify-center"
     >
-      <View className={`absolute left-0 top-0 bottom-0 w-1/2 ${morningBg}`} />
-      <View className={`absolute right-0 top-0 bottom-0 w-1/2 ${eveningBg}`} />
+      <LinearGradient
+        colors={[morning, morning, evening, evening]}
+        locations={[0, 0.5, 0.5, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: FILL_OPACITY }}
+      />
       {label !== undefined && (
         <Text
           className="font-semibold text-on-surface dark:text-on-surface-dark"

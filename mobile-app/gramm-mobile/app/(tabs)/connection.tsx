@@ -6,7 +6,7 @@ import { DevConsole } from '@/components/dev-console';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { InfoHint } from '@/components/ui/info-hint';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useConnection, type Status } from '@/hooks/use-connection';
@@ -24,15 +24,8 @@ const STATUS_LABEL: Record<Status, string> = {
   connected: 'Connected',
 };
 
-const batteryIcon = (pct: number | null): 'battery.100' | 'battery.25' | 'questionmark.circle' => {
-  if (pct === null) return 'questionmark.circle';
-  if (pct <= 20) return 'battery.25';
-  return 'battery.100';
-};
-
 const ConnectionScreen = () => {
   const colorScheme = useColorScheme();
-  const iconColor = Colors[colorScheme].icon;
   const mutedColor = Colors[colorScheme].muted;
 
   const conn = useConnection();
@@ -55,9 +48,6 @@ const ConnectionScreen = () => {
           <ThemedText type="title">Connection</ThemedText>
           <Button label="Dev" variant="text" onPress={() => setDevOpen(true)} />
         </View>
-        <ThemedText className="mt-1 text-on-surface-muted dark:text-on-surface-muted-dark">
-          Your Gramm device and its latest state.
-        </ThemedText>
 
         <Card className="mt-6">
           <View className="flex-row items-center gap-3">
@@ -70,19 +60,12 @@ const ConnectionScreen = () => {
 
           <View className="mt-4 flex-row items-start justify-between">
             <ThemedText style={{ color: mutedColor }}>Device</ThemedText>
-            <View className="flex-1 ml-3 items-end">
+            <View className="flex-1 ml-3 flex-row items-center justify-end gap-1">
               <ThemedText numberOfLines={1}>
                 {conn.device?.name ?? (conn.device ? 'Unnamed device' : '—')}
               </ThemedText>
-              {conn.device && (
-                <ThemedText
-                  style={{ color: mutedColor, fontFamily: 'monospace' }}
-                  className="text-xs mt-0.5"
-                  numberOfLines={1}
-                >
-                  {conn.device.id}
-                </ThemedText>
-              )}
+              {/* "?" reveals the device ID on hover/tap instead of always showing it. */}
+              {conn.device && <InfoHint text={`ID: ${conn.device.id}`} />}
             </View>
           </View>
 
@@ -95,17 +78,13 @@ const ConnectionScreen = () => {
             </ThemedText>
           </View>
 
-          <View className="mt-3 flex-row items-center justify-between">
+          <View className="mt-3 flex-row items-start justify-between">
             <ThemedText style={{ color: mutedColor }}>Battery</ThemedText>
-            <View className="flex-row items-center gap-2">
-              <IconSymbol
-                name={batteryIcon(conn.batteryPercent)}
-                size={20}
-                color={iconColor}
-              />
+            <View className="flex-1 ml-3 flex-row items-center justify-end gap-2">
               <ThemedText>
                 {conn.batteryPercent === null ? '—' : `${conn.batteryPercent}%`}
               </ThemedText>
+              <InfoHint text="The prototype doesn't have power management." />
             </View>
           </View>
 

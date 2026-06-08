@@ -37,11 +37,12 @@ module.exports = {
         outline: '#C1C3D7',
         'outline-dark': '#667EAD',
 
-        // Brushing duration buckets (used by DayCircle).
+        // Brushing duration buckets (used by DayCircle). Mid buckets are yellow
+        // so the ramp reads bad→ok→good→great as red→amber→yellow→green.
         'brush-none': '#37486B',
         'brush-short': '#D33648',
-        'brush-ok': '#328BDD',
-        'brush-good': '#2575D8',
+        'brush-ok': '#F2B01E',
+        'brush-good': '#FFD23F',
         'brush-great': '#08C291',
       },
       borderRadius: {
