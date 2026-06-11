@@ -150,8 +150,16 @@ void setup() {
 
     safeLog("[HEAP] ── RTOS task stacks ───────────────────────────────");
 
-    // SyncBtn first — owns button polling and BLE updates (most critical for UX).
-    // Acoustic last — priority 3 would immediately preempt setup() if created earlier.
+    // Priorities (higher = wins the CPU):
+    //   State    (4) — load-cell sampling + lift/return detection. HIGHEST so its
+    //                  HX711 read can't be preempted mid-sample by the acoustic
+    //                  inference; that contention was corrupting weight reads
+    //                  during a session. It yields while waiting on the HX711
+    //                  (wait_ready_timeout calls yield), so audio is not starved.
+    //   Acoustic (3) — mic + model inference; its readChunk() blocks ~500 ms on
+    //                  I2S DMA, leaving plenty of room for State to run.
+    //   SyncBtn  (2) — button polling + BLE updates.
+    //   Feedback (1) — LED, lowest.
     // Each task's stack is its memory requirement; a refused (failed) create
     // halts the device since the flow can't run a task short.
     auto makeTask = [](const char* name, TaskFunction_t fn, uint32_t stackB, UBaseType_t pri) {
@@ -165,7 +173,7 @@ void setup() {
 
     makeTask("Task SyncBtn",  syncTaskFn,     4096, 2);
     makeTask("Task Feedback", feedbackTaskFn, 2048, 1);
-    makeTask("Task State",    stateTaskFn,    4096, 2);
+    makeTask("Task State",    stateTaskFn,    4096, 4);
     makeTask("Task Acoustic", acousticTaskFn, 8192, 3);
 
     safeLogf("[HEAP] Final free %u B | max block %u B",

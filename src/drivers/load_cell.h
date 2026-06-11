@@ -45,11 +45,19 @@ public:
         //     disconnect) so garbage never reaches the result.
         //   - median (not mean): one surviving outlier can't pull the value the way
         //     get_units(3)'s average did (the huge-negative full-slot reading).
+        // 3 samples, not 5. The HX711 free-runs at ~10 SPS, so every extra sample
+        // costs ~100 ms of BLOCKING here. During a session the State task only
+        // moves on to the return check once getWeight() returns, so 5 samples
+        // (~500 ms) throttled it to roughly one reading per 0.7 s — too coarse for
+        // the LIFTED debounce to catch a brief brush return. 3 samples (~300 ms)
+        // still gives a median + rail rejection but nearly doubles the sample rate
+        // the return detector sees. (Wire the HX711 RATE pin to VCC for 80 SPS if
+        // you want it faster still.)
         const long offset = scale.get_offset();
-        long vals[5];
+        long vals[3];
         int n = 0;
-        for (int i = 0; i < 5; i++) {
-            if (!scale.wait_ready_timeout(200)) break;   // no fresh sample in 200ms
+        for (int i = 0; i < 3; i++) {
+            if (!scale.wait_ready_timeout(150)) break;   // no fresh sample in 150ms
             long raw = scale.read();
             if (raw >= kRawMax || raw <= kRawMin) continue;   // railed → drop
             vals[n++] = raw;
